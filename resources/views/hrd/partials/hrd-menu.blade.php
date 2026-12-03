@@ -37,4 +37,11 @@
         </a>
     </li>
     @endcan
+    @can('leave.list')
+    <li>
+        <a class="dropdown-item @yield('menuLeave')" href="{{ route('leave.index') }}" wire:navigate>
+            <i class="bi bi-calendar-x me-2"></i> Pengajuan Cuti
+        </a>
+    </li>
+    @endcan
 </ul>

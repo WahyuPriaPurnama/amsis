@@ -100,6 +100,18 @@ class PermissionSeeder extends Seeder
             'attendance.delete',
         ];
 
+        $leavePermissions = [
+            'leave.list',
+            'leave.view',
+            'leave.create',
+            'leave.edit',
+            'leave.delete',
+            'leave.approve-hrd',
+            'leave.approve-bod',
+            'leave.reject-hrd',
+            'leave.reject-bod',
+        ];
+
 
         $allPermissions = array_merge(
             $SubsidiaryPermissions,

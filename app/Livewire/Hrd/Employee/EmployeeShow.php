@@ -3,8 +3,8 @@
 namespace App\Livewire\Hrd\Employee;
 
 use App\Models\HRD\Employee;
+use App\Models\HRD\LeaveRequest;
 use Carbon\Carbon;
-use Illuminate\Database\QueryException;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
@@ -12,12 +12,18 @@ use Livewire\Component;
 class EmployeeShow extends Component
 {
     public Employee $employee;
+    public bool $showLeaveModal = false;
+    public $leave_start_date;
+    public $leave_end_date;
+    public $leave_reason;
 
     public function mount($employee)
     {
-        $this->employee = $employee instanceof Employee
-            ? $employee
-            : Employee::with(['subsidiary', 'user'])->findOrFail($employee);
+        if ($employee instanceof Employee) {
+            $this->employee = $employee->load(['subsidiary', 'user', 'currentLeaveBalance']);
+        } else {
+            $this->employee = Employee::with(['subsidiary', 'user', 'currentLeaveBalance'])->findOrFail($employee);
+        }
     }
 
     public function deleteEmployee()
@@ -41,6 +47,69 @@ class EmployeeShow extends Component
 
             session()->flash('error', 'Terjadi kesalahan saat menghapus data: ' . $e->getMessage());
         }
+    }
+
+    public function openLeaveModal()
+    {
+        $this->reset(['leave_start_date', 'leave_end_date', 'leave_reason']);
+        $this->resetValidation();
+        $this->showLeaveModal = true;
+    }
+
+    public function closeLeaveModal()
+    {
+        $this->showLeaveModal = false;
+    }
+
+    public function submitLeaveRequest()
+    {
+        $this->validate([
+            'leave_start_date' => 'required|date|after_or_equal:today',
+            'leave_end_date'   => 'required|date|after_or_equal:leave_start_date',
+            'leave_reason'     => 'required|string|min:5',
+        ], [
+            'leave_start_date.required'       => 'Tanggal mulai cuti wajib diisi.',
+            'leave_start_date.after_or_equal' => 'Tanggal mulai minimal hari ini.',
+            'leave_end_date.required'         => 'Tanggal selesai cuti wajib diisi.',
+            'leave_end_date.after_or_equal'   => 'Tanggal selesai tidak boleh sebelum tanggal mulai.',
+            'leave_reason.required'           => 'Alasan cuti wajib diisi.',
+            'leave_reason.min'                => 'Alasan minimal 5 karakter.',
+        ]);
+
+        $balance = $this->employee->currentLeaveBalance;
+
+        if (!$balance) {
+            session()->flash('error', 'Kuota cuti aktif Anda belum tersedia.');
+            return;
+        }
+
+        $startDate = Carbon::parse($this->leave_start_date);
+        $endDate   = Carbon::parse($this->leave_end_date);
+        $totalDays = $startDate->diffInDays($endDate) + 1;
+
+        // Cek total hari cuti yang masih dalam proses approval (pending & approved_by_bod)
+        $pendingDays = $this->employee->leaveRequests()
+            ->whereIn('status', ['pending', 'approved_by_bod'])
+            ->sum('total_days');
+
+        if (($totalDays + $pendingDays) > $balance->remaining_quota) {
+            $sisaEfektif = max(0, $balance->remaining_quota - $pendingDays);
+            $this->addError('leave_end_date', "Pengajuan ({$totalDays} hari) melebihi sisa kuota efektif Anda ({$sisaEfektif} hari).");
+            return;
+        }
+
+        LeaveRequest::create([
+            'employee_id' => $this->employee->id,
+            'start_date'  => $startDate->toDateString(),
+            'end_date'    => $endDate->toDateString(),
+            'total_days'  => $totalDays,
+            'reason'      => $this->leave_reason,
+            'status'      => 'pending',
+        ]);
+
+        $this->closeLeaveModal();
+        $this->employee->load('currentLeaveBalance');
+        session()->flash('message', "Pengajuan cuti selama {$totalDays} hari berhasil dikirim dan menunggu persetujuan.");
     }
 
     public function render()

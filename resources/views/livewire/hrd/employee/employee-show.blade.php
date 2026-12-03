@@ -12,27 +12,45 @@
     </div>
     @endif
 
+    {{-- Alert Feedback Aksi --}}
+    @if (session()->has('message'))
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>{{ session('message') }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    @endif
+
+    @if (session()->has('error'))
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>{{ session('error') }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    @endif
+
+    @php
+    $leaveBalance = $employee->currentLeaveBalance;
+    $monthsWorked = $employee->tgl_masuk ? \Carbon\Carbon::parse($employee->tgl_masuk)->diffInMonths(now()) : 0;
+    @endphp
+
     @component('components.card')
     @slot('header')
     👤 {{ $employee->nama }}
     @endslot
 
+    {{-- Top Action Bar & Logo --}}
     <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
-        <div class="d-flex align-items-center gap-2 flex-wrap mb-3">
-            <!-- 1. Tombol Kembali -->
+        <div class="d-flex align-items-center gap-2 flex-wrap">
             <a href="{{ route('employees.index') }}"
                 class="btn btn-secondary btn-sm rounded-3 d-inline-flex align-items-center justify-content-center px-3 py-2"
                 wire:navigate>
                 <i class="bi bi-arrow-left me-1"></i> Kembali
             </a>
 
-            <!-- 2. Tombol Edit & PDF -->
             @can('employee.edit')
             <x-buttons.edit href="{{ route('employees.edit', ['employee' => $employee->id]) }}" wire:navigate></x-buttons.edit>
             <x-buttons.pdf href="{{ route('employee.pdf', ['employee' => $employee->id]) }}"></x-buttons.pdf>
             @endcan
 
-            <!-- 3. Tombol Hapus -->
             @can('employee.delete')
             <button type="button"
                 class="btn btn-danger btn-sm rounded-3 d-inline-flex align-items-center justify-content-center px-3 py-2"
@@ -76,15 +94,13 @@
                             </div>
 
                             <h5 class="mb-1 fw-bold">👤 {{ $employee->nama }}</h5>
-                            <p class="text-muted small mb-1">
-                                📧 {{ $employee->user?->email ?? '-' }}
-                            </p>
-                            <p class="text-muted small mb-2">
-                                🎂 Usia: {{ $age }} Tahun
-                            </p>
+                            <p class="text-muted small mb-1">📧 {{ $employee->user?->email ?? '-' }}</p>
+                            <p class="text-muted small mb-2">🎂 Usia: {{ $age }} Tahun</p>
                             <p class="text-secondary fw-semibold mb-3">💼 {{ $employee->posisi ?? '-' }}</p>
+
                             <hr>
 
+                            {{-- Status Kepegawaian & Kontrak --}}
                             <div class="text-center small">
                                 <i class="bi bi-person-fill me-1"></i>
                                 <span class="fw-bold">{{ $employee->status_peg ?? '-' }}</span><br>
@@ -102,15 +118,38 @@
                                 @endif
                                 @endif
                             </div>
+
+                            <hr>
+
+                            {{-- Ringkasan Sisa Cuti Tahunan --}}
+                            <div class="text-center small">
+                                <div class="text-muted mb-1">
+                                    <i class="bi bi-calendar2-check me-1 text-primary"></i> Sisa Cuti Tahunan
+                                </div>
+                                @if ($monthsWorked < 12)
+                                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
+                                    Belum Eligible ({{ $monthsWorked }}/12 Bln)
+                                    </span>
+                                    @elseif ($leaveBalance)
+                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle fs-6 px-3 py-1">
+                                        {{ $leaveBalance->remaining_quota }} / {{ $leaveBalance->total_quota }} Hari
+                                    </span>
+                                    <div class="text-muted mt-1" style="font-size: 11px;">
+                                        Reset: {{ $leaveBalance->period_end->copy()->addDay()->format('d/m/Y') }}
+                                    </div>
+                                    @else
+                                    <span class="badge bg-secondary-subtle text-secondary">Kuota Belum Aktif</span>
+                                    @endif
+                            </div>
                         </div>
                     </div>
                 </div>
 
-                {{-- Right Main Content: Tabs detail data --}}
+                {{-- Right Main Content: Tabs Detail Data --}}
                 <div class="col-12 col-lg-8 col-xl-9">
                     <div class="card widget-card border-light shadow-sm" x-data="{ activeTab: 'organisasi' }">
                         <div class="card-body p-4">
-                            {{-- Tab Navigation via Alpine.js --}}
+                            {{-- Tab Navigation --}}
                             <ul class="nav nav-tabs" role="tablist">
                                 <li class="nav-item">
                                     <button class="nav-link" :class="{ 'active': activeTab === 'organisasi' }" @click="activeTab = 'organisasi'">Organisasi</button>
@@ -123,6 +162,9 @@
                                 </li>
                                 <li class="nav-item">
                                     <button class="nav-link" :class="{ 'active': activeTab === 'lampiran' }" @click="activeTab = 'lampiran'">Lampiran</button>
+                                </li>
+                                <li class="nav-item">
+                                    <button class="nav-link" :class="{ 'active': activeTab === 'cuti' }" @click="activeTab = 'cuti'">Cuti Tahunan</button>
                                 </li>
                             </ul>
 
@@ -224,76 +266,181 @@
                                 {{-- TAB 4: LAMPIRAN BERKAS --}}
                                 <div class="tab-pane fade show" :class="{ 'active': activeTab === 'lampiran' }" x-show="activeTab === 'lampiran'">
                                     <div class="row g-0">
-                                        <div class="col-5 col-md-3 bg-light border-bottom p-2 fw-semibold">Foto Profil</div>
+                                        @php
+                                        $attachments = [
+                                        ['label' => 'Foto Profil', 'field' => 'pp', 'route' => 'employee.pp', 'param' => 'pp'],
+                                        ['label' => 'KTP', 'field' => 'ktp', 'route' => 'employee.ktp', 'param' => 'ktp'],
+                                        ['label' => 'NPWP', 'field' => 'npwp2', 'route' => 'employee.npwp', 'param' => 'npwp'],
+                                        ['label' => 'Kartu Keluarga', 'field' => 'kk', 'route' => 'employee.kk', 'param' => 'kk'],
+                                        ['label' => 'BPJS Ketenagakerjaan', 'field' => 'bpjs_ket', 'route' => 'employee.bpjs_ket', 'param' => 'bpjs_ket'],
+                                        ['label' => 'BPJS Kesehatan', 'field' => 'bpjs_kes', 'route' => 'employee.bpjs_kes', 'param' => 'bpjs_kes'],
+                                        ['label' => 'Tanda Tangan', 'field' => 'ttd', 'route' => 'employee.ttd', 'param' => 'ttd'],
+                                        ];
+                                        @endphp
+
+                                        @foreach ($attachments as $doc)
+                                        <div class="col-5 col-md-3 bg-light border-bottom p-2 fw-semibold">{{ $doc['label'] }}</div>
                                         <div class="col-7 col-md-9 bg-light border-start border-bottom p-2">
-                                            @if (!$employee->pp)
+                                            @if (!$employee->{$doc['field']})
                                             <span class="text-muted font-monospace">kosong</span>
                                             @else
-                                            <x-buttons.download href="{{ route('employee.pp', ['pp' => $employee->pp, 'name' => $employee->nama]) }}"></x-buttons.download>
+                                            <x-buttons.download href="{{ route($doc['route'], [$doc['param'] => $employee->{$doc['field']}, 'name' => $employee->nama]) }}"></x-buttons.download>
                                             @endif
                                         </div>
+                                        @endforeach
+                                    </div>
+                                </div>
 
-                                        <div class="col-5 col-md-3 bg-light border-bottom p-2 fw-semibold">KTP</div>
-                                        <div class="col-7 col-md-9 bg-light border-start border-bottom p-2">
-                                            @if (!$employee->ktp)
-                                            <span class="text-muted font-monospace">kosong</span>
-                                            @else
-                                            <x-buttons.download href="{{ route('employee.ktp', ['ktp' => $employee->ktp, 'name' => $employee->nama]) }}"></x-buttons.download>
-                                            @endif
+                                {{-- TAB 5: CUTI TAHUNAN --}}
+                                <div class="tab-pane fade show" :class="{ 'active': activeTab === 'cuti' }" x-show="activeTab === 'cuti'">
+                                    @if ($monthsWorked < 12)
+                                        <div class="alert alert-warning mb-0">
+                                        <i class="bi bi-info-circle-fill me-2"></i>
+                                        Masa kerja karyawan baru <strong>{{ $monthsWorked }} bulan</strong> (Tanggal Masuk: {{ \Carbon\Carbon::parse($employee->tgl_masuk)->format('d/m/Y') }}).
+                                        Jatah cuti tahunan (12 hari) akan aktif otomatis setelah masa kerja 12 bulan pada <strong>{{ \Carbon\Carbon::parse($employee->tgl_masuk)->addYear()->format('d/m/Y') }}</strong>.
+                                </div>
+                                @elseif ($leaveBalance)
+                                {{-- Ringkasan Kuota --}}
+                                <div class="row g-3 mb-4 text-center">
+                                    <div class="col-md-4">
+                                        <div class="p-3 border rounded bg-light">
+                                            <small class="text-muted d-block">Total Kuota Periode Ini</small>
+                                            <span class="fs-4 fw-bold text-dark">{{ $leaveBalance->total_quota }} Hari</span>
                                         </div>
-
-                                        <div class="col-5 col-md-3 bg-light border-bottom p-2 fw-semibold">NPWP</div>
-                                        <div class="col-7 col-md-9 bg-light border-start border-bottom p-2">
-                                            @if (!$employee->npwp2)
-                                            <span class="text-muted font-monospace">kosong</span>
-                                            @else
-                                            <x-buttons.download href="{{ route('employee.npwp', ['npwp' => $employee->npwp2, 'name' => $employee->nama]) }}"></x-buttons.download>
-                                            @endif
+                                    </div>
+                                    <div class="col-md-4">
+                                        <div class="p-3 border rounded bg-light">
+                                            <small class="text-muted d-block">Cuti Terpakai</small>
+                                            <span class="fs-4 fw-bold text-danger">{{ $leaveBalance->used_quota }} Hari</span>
                                         </div>
-
-                                        <div class="col-5 col-md-3 bg-light border-bottom p-2 fw-semibold">Kartu Keluarga</div>
-                                        <div class="col-7 col-md-9 bg-light border-start border-bottom p-2">
-                                            @if (!$employee->kk)
-                                            <span class="text-muted font-monospace">kosong</span>
-                                            @else
-                                            <x-buttons.download href="{{ route('employee.kk', ['kk' => $employee->kk, 'name' => $employee->nama]) }}"></x-buttons.download>
-                                            @endif
-                                        </div>
-
-                                        <div class="col-5 col-md-3 bg-light border-bottom p-2 fw-semibold">BPJS Ketenagakerjaan</div>
-                                        <div class="col-7 col-md-9 bg-light border-start border-bottom p-2">
-                                            @if (!$employee->bpjs_ket)
-                                            <span class="text-muted font-monospace">kosong</span>
-                                            @else
-                                            <x-buttons.download href="{{ route('employee.bpjs_ket', ['bpjs_ket' => $employee->bpjs_ket, 'name' => $employee->nama]) }}"></x-buttons.download>
-                                            @endif
-                                        </div>
-
-                                        <div class="col-5 col-md-3 bg-light border-bottom p-2 fw-semibold">BPJS Kesehatan</div>
-                                        <div class="col-7 col-md-9 bg-light border-start border-bottom p-2">
-                                            @if (!$employee->bpjs_kes)
-                                            <span class="text-muted font-monospace">kosong</span>
-                                            @else
-                                            <x-buttons.download href="{{ route('employee.bpjs_kes', ['bpjs_kes' => $employee->bpjs_kes, 'name' => $employee->nama]) }}"></x-buttons.download>
-                                            @endif
-                                        </div>
-
-                                        <div class="col-5 col-md-3 bg-light border-bottom p-2 fw-semibold">Tanda Tangan</div>
-                                        <div class="col-7 col-md-9 bg-light border-start border-bottom p-2">
-                                            @if (!$employee->ttd)
-                                            <span class="text-muted font-monospace">kosong</span>
-                                            @else
-                                            <x-buttons.download href="{{ route('employee.ttd', ['ttd' => $employee->ttd, 'name' => $employee->nama]) }}"></x-buttons.download>
-                                            @endif
+                                    </div>
+                                    <div class="col-md-4">
+                                        <div class="p-3 border rounded bg-primary-subtle border-primary">
+                                            <small class="text-primary fw-semibold d-block">Sisa Kuota Cuti</small>
+                                            <span class="fs-4 fw-bold text-primary">{{ $leaveBalance->remaining_quota }} Hari</span>
                                         </div>
                                     </div>
                                 </div>
+
+                                {{-- Detail Periode --}}
+                                <div class="row g-0 mb-4">
+                                    <div class="col-5 col-md-3 bg-light border-bottom p-2 fw-semibold">Periode Berlaku</div>
+                                    <div class="col-7 col-md-9 bg-light border-start border-bottom p-2">
+                                        {{ $leaveBalance->period_start->format('d/m/Y') }} s/d {{ $leaveBalance->period_end->format('d/m/Y') }}
+                                    </div>
+
+                                    <div class="col-5 col-md-3 bg-light border-bottom p-2 fw-semibold">Jadwal Reset Kuota</div>
+                                    <div class="col-7 col-md-9 bg-light border-start border-bottom p-2">
+                                        {{ $leaveBalance->period_end->copy()->addDay()->format('d F Y') }}
+                                    </div>
+                                </div>
+
+                                {{-- Header Riwayat & Tombol Ajukan Cuti --}}
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <h6 class="fw-bold mb-0">Riwayat Pengajuan Cuti Terakhir</h6>
+                                    @if ($leaveBalance->remaining_quota > 0)
+                                    <button type="button" wire:click="openLeaveModal" class="btn btn-primary btn-sm">
+                                        <i class="bi bi-plus-circle me-1"></i> Ajukan Cuti
+                                    </button>
+                                    @endif
+                                </div>
+
+                                {{-- Tabel Riwayat Pengajuan Cuti --}}
+                                <div class="table-responsive">
+                                    <table class="table table-sm table-bordered align-middle mb-0">
+                                        <thead class="table-light text-center">
+                                            <tr>
+                                                <th>Tanggal Cuti</th>
+                                                <th>Durasi</th>
+                                                <th class="text-start">Alasan</th>
+                                                <th>Status Approval</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @forelse ($employee->leaveRequests()->latest()->take(5)->get() as $req)
+                                            <tr class="text-center">
+                                                <td>{{ $req->start_date->format('d/m/Y') }} - {{ $req->end_date->format('d/m/Y') }}</td>
+                                                <td>{{ $req->total_days }} Hari</td>
+                                                <td class="text-start">{{ $req->reason }}</td>
+                                                <td>
+                                                    @if ($req->status === 'pending')
+                                                    <span class="badge bg-warning text-dark">Menunggu Atasan/BOD</span>
+                                                    @elseif ($req->status === 'approved_by_bod')
+                                                    <span class="badge bg-primary">Menunggu HRD</span>
+                                                    @elseif ($req->status === 'approved')
+                                                    <span class="badge bg-success">Disetujui Lengkap</span>
+                                                    @else
+                                                    <span class="badge bg-danger">Ditolak</span>
+                                                    @endif
+                                                </td>
+                                            </tr>
+                                            @empty
+                                            <tr>
+                                                <td colspan="4" class="text-center text-muted py-3">Belum ada riwayat pengajuan cuti.</td>
+                                            </tr>
+                                            @endforelse
+                                        </tbody>
+                                    </table>
+                                </div>
+                                @else
+                                <div class="alert alert-secondary mb-0">
+                                    Kuota cuti periode berjalan belum ter-generate untuk karyawan ini.
+                                </div>
+                                @endif
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
-    </section>
-    @endcomponent
+</div>
+</section>
+
+{{-- Modal Form Pengajuan Cuti --}}
+@if ($showLeaveModal && $leaveBalance)
+<div class="modal show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5); z-index: 1055;">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title"><i class="bi bi-calendar-plus me-2"></i>Form Pengajuan Cuti</h5>
+                <button type="button" wire:click="closeLeaveModal" class="btn-close btn-close-white"></button>
+            </div>
+            <form wire:submit.prevent="submitLeaveRequest">
+                <div class="modal-body">
+                    <div class="alert alert-info py-2 small mb-3">
+                        Sisa kuota cuti Anda saat ini: <strong>{{ $leaveBalance->remaining_quota }} Hari</strong>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-semibold">Tanggal Mulai <span class="text-danger">*</span></label>
+                            <input type="date" class="form-control @error('leave_start_date') is-invalid @enderror" wire:model="leave_start_date">
+                            @error('leave_start_date') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-semibold">Tanggal Selesai <span class="text-danger">*</span></label>
+                            <input type="date" class="form-control @error('leave_end_date') is-invalid @enderror" wire:model="leave_end_date">
+                            @error('leave_end_date') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Alasan Cuti <span class="text-danger">*</span></label>
+                        <textarea class="form-control @error('leave_reason') is-invalid @enderror" rows="3" wire:model="leave_reason" placeholder="Jelaskan keperluan cuti Anda..."></textarea>
+                        @error('leave_reason') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" wire:click="closeLeaveModal" class="btn btn-secondary">Batal</button>
+                    <button type="submit" class="btn btn-primary" wire:loading.attr="disabled">
+                        <span wire:loading.remove wire:target="submitLeaveRequest">Kirim Pengajuan</span>
+                        <span wire:loading wire:target="submitLeaveRequest">Mengirim...</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+@endif
+@endcomponent
 </div>

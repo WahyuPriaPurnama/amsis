@@ -14,11 +14,13 @@ class Kernel extends ConsoleKernel
 
     protected $commands = [
         Commands\MailCron::class,
+        Commands\ResetEmployeeLeaveQuota::class,
     ];
 
     protected function schedule(Schedule $schedule): void
     {
         $schedule->command('mail:cron')->daily();
+        $schedule->command('leave:reset-quota')->daily();
     }
 
     /**

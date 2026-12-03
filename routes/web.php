@@ -143,4 +143,5 @@ Route::middleware('auth')->group(function () {
     });
 
    Route::get('/attendance-log', App\Livewire\Hrd\Attendance\AttendanceLogTable::class)->name('attendance.index');
+   Route::get('/LeaveRequest', App\Livewire\Hrd\Leave\LeaveIndex::class)->name('leave.index');
 });

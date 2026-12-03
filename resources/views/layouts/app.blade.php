@@ -55,10 +55,10 @@
                         </li>
 
                         @auth
-                        @canany(['employee.list', 'subsidiary.list', 'vehicle.list', 'asset.list', 'attendance.list'])
+                        @canany(['employee.list', 'subsidiary.list', 'vehicle.list', 'asset.list', 'attendance.list','leave.list'])
                         <li class="nav-item dropdown">
                             <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">HRD</a>
-                                @include('hrd.partials.hrd-menu')
+                            @include('hrd.partials.hrd-menu')
                         </li>
                         @endcanany
                         @canany(['request-order.list', 'request-payment.list', 'master-supplier.list', 'receipts.list', 'vendor.review', 'vendor.list'])
