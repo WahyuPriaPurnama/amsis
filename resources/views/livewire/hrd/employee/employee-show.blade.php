@@ -128,7 +128,7 @@
                                 </div>
                                 @if ($monthsWorked < 12)
                                     <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
-                                    Belum Eligible ({{ $monthsWorked }}/12 Bln)
+                                    Belum Punya ({{ $monthsWorked }}/12 Bln)
                                     </span>
                                     @elseif ($leaveBalance)
                                     <span class="badge bg-primary-subtle text-primary border border-primary-subtle fs-6 px-3 py-1">
