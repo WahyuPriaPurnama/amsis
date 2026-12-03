@@ -128,7 +128,7 @@
                                 </div>
                                 @if ($monthsWorked < 12)
                                     <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
-                                    Belum Punya ({{ $monthsWorked }}/12 Bln)
+                                    Belum Punya ({{ (int) floor($monthsWorked) }}/12 Bln)
                                     </span>
                                     @elseif ($leaveBalance)
                                     <span class="badge bg-primary-subtle text-primary border border-primary-subtle fs-6 px-3 py-1">
@@ -296,7 +296,7 @@
                                     @if ($monthsWorked < 12)
                                         <div class="alert alert-warning mb-0">
                                         <i class="bi bi-info-circle-fill me-2"></i>
-                                        Masa kerja karyawan baru <strong>{{ $monthsWorked }} bulan</strong> (Tanggal Masuk: {{ \Carbon\Carbon::parse($employee->tgl_masuk)->format('d/m/Y') }}).
+                                        Masa kerja karyawan baru <strong>{{ floor($monthsWorked) }} bulan</strong> (Tanggal Masuk: {{ \Carbon\Carbon::parse($employee->tgl_masuk)->format('d/m/Y') }}).
                                         Jatah cuti tahunan (12 hari) akan aktif otomatis setelah masa kerja 12 bulan pada <strong>{{ \Carbon\Carbon::parse($employee->tgl_masuk)->addYear()->format('d/m/Y') }}</strong>.
                                 </div>
                                 @elseif ($leaveBalance)
