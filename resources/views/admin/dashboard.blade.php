@@ -19,51 +19,83 @@
             @endcomponent
         </div>
     </div>
+
+    {{-- Bagian Live CCTV (MediaMTX WebRTC) --}}
+    <div class="row g-4 mt-2">
+        <div class="col-6">
+            <div class="card shadow-sm">
+                <div class="card-header fw-bold d-flex justify-content-between align-items-center">
+                    <span>Live CCTV — Timur Gerbang</span>
+                    <span class="badge bg-success-subtle text-success border border-success-subtle">BOFI 2</span>
+                </div>
+                <div class="card-body p-0">
+                    <div class="ratio ratio-16x9">
+                        <iframe
+                            id="cctv-timur-gerbang"
+                            src="http://localhost:8889/timur_gerbang/"
+                            allow="autoplay; fullscreen"
+                            style="border: 0; width: 100%; height: 100%;"
+                            loading="eager"></iframe>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6">
+            <div class="card shadow-sm">
+                <div class="card-header fw-bold d-flex justify-content-between align-items-center">
+                    <span>Live CCTV — Barat Gerbang</span>
+                    <span class="badge bg-success-subtle text-success border border-success-subtle">BOFI 2</span>
+                </div>
+                <div class="card-body p-0">
+                    <div class="ratio ratio-16x9">
+                        <iframe
+                            id="cctv-barat-gerbang"
+                            src="http://localhost:8889/barat_gerbang/"
+                            allow="autoplay; fullscreen"
+                            style="border: 0; width: 100%; height: 100%;"
+                            loading="eager"></iframe>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 <script>
     (function() {
-        // Ambil data server dari Blade
         const serverData = @json($chartData ?? []);
         const labels = serverData.labels || [];
         const employeeData = serverData.employee || [];
         const vehicleData = serverData.vehicle || [];
 
-        // Simpan ke namespace global untuk fallback
         window.dashboardChartData = {
             labels,
             employeeData,
             vehicleData
         };
 
-        // Fungsi pembantu render
         window.initDashboardCharts = function() {
-            if (typeof renderKaryawanChart === 'function') {
-                renderKaryawanChart(labels, employeeData);
+            if (typeof Chart === 'undefined') return;
+
+            if (typeof window.renderKaryawanChart === 'function') {
+                window.renderKaryawanChart(labels, employeeData);
             }
-            if (typeof renderVehicleChart === 'function') {
-                renderVehicleChart(labels, vehicleData);
+            if (typeof window.renderVehicleChart === 'function') {
+                window.renderVehicleChart(labels, vehicleData);
             }
         };
 
-        // Eksekusi langsung saat komponen disuntikkan oleh Livewire SPA
         window.initDashboardCharts();
     })();
 
-    // Pemicu saat pertama kali Full Page Load
     document.addEventListener('DOMContentLoaded', function() {
-        if (typeof window.initDashboardCharts === 'function') {
-            window.initDashboardCharts();
-        }
+        window.initDashboardCharts?.();
     });
 
-    // Pemicu saat navigasi antar menu via Livewire 4 SPA (wire:navigate)
     document.addEventListener('livewire:navigated', function() {
-        if (typeof window.initDashboardCharts === 'function') {
-            window.initDashboardCharts();
-        }
+        window.initDashboardCharts?.();
     });
 </script>
 @endsection
