@@ -68,7 +68,6 @@ class AttendanceLogTable extends Component
 
     public function syncFromFingerspot()
     {
-        // Perpanjang batas waktu eksekusi PHP untuk penarikan 30 hari
         set_time_limit(120);
 
         try {
@@ -78,7 +77,6 @@ class AttendanceLogTable extends Component
             $totalSynced     = 0;
             $pinsMissingName = [];
 
-            // Jika filter tanggal diisi, tarik sesuai filter. Jika kosong, tarik 30 hari ke belakang hingga hari ini.
             $overallEndDate   = !empty($this->endDate) ? Carbon::parse($this->endDate)->endOfDay() : Carbon::now()->endOfDay();
             $overallStartDate = !empty($this->startDate) ? Carbon::parse($this->startDate)->startOfDay() : Carbon::now()->subDays(30)->startOfDay();
 
@@ -128,7 +126,6 @@ class AttendanceLogTable extends Component
                                     ]
                                 );
 
-                                // Kumpulkan PIN yang belum ada namanya (hindari spam API di dalam loop)
                                 if (empty($attendanceEmployee->name_in_machine)) {
                                     $pinsMissingName[$pin] = true;
                                 }
@@ -158,7 +155,6 @@ class AttendanceLogTable extends Component
                 $currentStartDate = (clone $currentEndDate)->addDay()->startOfDay();
             }
 
-            // Minta nama ke mesin cukup 1x per PIN yang belum memiliki nama
             foreach (array_keys($pinsMissingName) as $missingPin) {
                 $this->requestUserInfoFromMachine($cloudId, $missingPin);
             }
@@ -195,7 +191,7 @@ class AttendanceLogTable extends Component
     private function resolveSubsidiaryId(?string $cloudId): ?int
     {
         return match ($cloudId) {
-            'S129000614' => 10, // Jember (ID 10)
+            'S129000614' => 10, 
             default      => null,
         };
     }
@@ -204,7 +200,7 @@ class AttendanceLogTable extends Component
     {
         $logs = AttendanceLog::with(['attendanceEmployee', 'subsidiary'])
             ->when($this->search, function ($query) {
-                // Kelompokkan kondisi OR agar tidak merusak filter startDate & endDate
+           
                 $query->where(function ($subQuery) {
                     $subQuery->where('pin', 'like', '%' . $this->search . '%')
                         ->orWhereHas('attendanceEmployee', function ($q) {
