@@ -2,16 +2,13 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 class PermissionSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
     public function run(): void
     {
         $EmployeePermissions = [
@@ -57,12 +54,11 @@ class PermissionSeeder extends Seeder
             'request-order.edit',
             'request-order.delete',
             'request-order.receive',
-            // Permissions Approve
+
             'request-order.approve-division',
             'request-order.approve-manager',
             'request-order.approve-bod',
 
-            // Permissions Unapprove (Terpisah per jabatan)
             'request-order.unapprove-division',
             'request-order.unapprove-manager',
             'request-order.unapprove-bod',
@@ -77,8 +73,6 @@ class PermissionSeeder extends Seeder
             'request-payment.approve-bod',
             'request-payment.unapprove',
         ];
-
-
         $VendorPermissions = [
             'vendor.list',
             'vendor.view',
@@ -89,9 +83,7 @@ class PermissionSeeder extends Seeder
             'vendor.reject',
             'vendor.review',
             'vendor.update-contract',
-
         ];
-
         $attendancePermissions = [
             'attendance.list',
             'attendance.view',
@@ -99,7 +91,6 @@ class PermissionSeeder extends Seeder
             'attendance.edit',
             'attendance.delete',
         ];
-
         $leavePermissions = [
             'leave.list',
             'leave.view',
@@ -112,8 +103,7 @@ class PermissionSeeder extends Seeder
             'leave.reject-bod',
         ];
 
-
-        $allPermissions = array_merge(
+        $allPermissions = array_values(array_unique(array_merge(
             $SubsidiaryPermissions,
             $UserPermissions,
             $VehiclePermissions,
@@ -122,12 +112,22 @@ class PermissionSeeder extends Seeder
             $RequestOrderPermissions,
             $RequestPaymentPermissions,
             $VendorPermissions,
-            $attendancePermissions
-        );
+            $attendancePermissions,
+            $leavePermissions
+        )));
+
+        app()[PermissionRegistrar::class]->forgetCachedPermissions();
+
         foreach ($allPermissions as $permission) {
             Permission::firstOrCreate(['name' => $permission, 'guard_name' => 'web']);
         }
 
-        Role::findOrCreate('super-admin')->syncPermissions($allPermissions);
+        Permission::where('guard_name', 'web')
+            ->whereNotIn('name', $allPermissions)
+            ->delete();
+
+        Role::findOrCreate('super-admin', 'web')->syncPermissions($allPermissions);
+
+        app()[PermissionRegistrar::class]->forgetCachedPermissions();
     }
 }

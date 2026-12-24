@@ -24,12 +24,10 @@ class AssignAllRolesSeeder extends Seeder
             'bod',
         ];
 
-        // Pastikan semua role tersedia
         foreach ($roles as $roleName) {
             Role::firstOrCreate(['name' => $roleName, 'guard_name' => 'web']);
         }
 
-        // Assign role ke user ID 1–7
         $roleAssignments = [
             1 => 'super-admin',
             2 => 'holding-admin',
@@ -50,7 +48,6 @@ class AssignAllRolesSeeder extends Seeder
             }
         }
 
-        // Assign role 'employee' ke semua user ID ≥ 8
         $employeeUsers = User::where('id', '>=', 8)->get();
         foreach ($employeeUsers as $user) {
             $user->assignRole('employee');
