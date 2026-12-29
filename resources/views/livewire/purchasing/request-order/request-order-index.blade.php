@@ -55,7 +55,6 @@
                             <th style="width: 50px;">#</th>
                             <th style="width: 160px;">Informasi Order</th>
                             <th style="width: 170px;">No. RO / PO</th>
-                            <th style="width: 250px;">Nama Barang</th>
                             <th style="width: 150px;">Realisasi (Qty / %)</th>
                             <th style="width: 140px;">Status</th>
                         </tr>
@@ -116,18 +115,6 @@
                                     <span class="text-muted small italic" style="font-size: 0.7rem;">- No PO Data -</span>
                                     @endif
                                 </div>
-                            </td>
-
-                            {{-- KOLOM NAMA BARANG --}}
-                            <td class="text-break" style="word-wrap: break-word; overflow-wrap: break-word;">
-                                <ul class="mb-0 small ps-3">
-                                    @foreach ($order->items as $item)
-                                    <li class="text-wrap">
-                                        <span class="fw-bold">{{ $item->item_name }}</span>
-                                        <span class="text-muted">({{ $item->quantity }} {{ $item->unit }})</span>
-                                    </li>
-                                    @endforeach
-                                </ul>
                             </td>
 
                             {{-- REALISASI (QTY / %) --}}

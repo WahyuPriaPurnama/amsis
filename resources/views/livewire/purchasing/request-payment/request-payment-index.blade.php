@@ -57,7 +57,6 @@
                             <th>Plant</th>
                             <th>Tanggal</th>
                             <th>No. RFP</th>
-                            <th>Deskripsi</th>
                             <th>Status</th>
                         </tr>
                     </thead>
@@ -78,13 +77,6 @@
                                 @else
                                 <span class="text-muted fw-bold">{{ $payment->payment_number }}</span>
                                 @endcan
-                            </td>
-                            <td>
-                                <ul class="mb-0 ps-3 small">
-                                    @foreach ($payment->items as $item)
-                                    <li>{{ $item->item_name }}</li>
-                                    @endforeach
-                                </ul>
                             </td>
                             <td>
                                 @switch($payment->status)
