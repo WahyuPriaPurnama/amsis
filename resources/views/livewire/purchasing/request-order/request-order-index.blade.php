@@ -153,13 +153,13 @@
                             <td>
                                 @switch($order->status)
                                 @case('pending')
-                                <span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split"></i> Persetujuan Kep. Divisi</span>
+                                <span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split"></i> Menunggu Kep. Divisi</span>
                                 @break
                                 @case('approved_by_div_head')
-                                <span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split"></i> Persetujuan Manager</span>
+                                <span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split"></i> Menunggu Manager</span>
                                 @break
                                 @case('approved_by_manager')
-                                <span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split"></i> Persetujuan BOD</span>
+                                <span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split"></i> Menunggu Direktur</span>
                                 @break
                                 @case('approved_by_bod')
                                 <span class="badge bg-success">Approved</span>
