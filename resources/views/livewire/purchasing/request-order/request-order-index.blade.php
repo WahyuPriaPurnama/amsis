@@ -53,8 +53,9 @@
                     <thead class="table-dark">
                         <tr>
                             <th style="width: 50px;">#</th>
-                            <th style="width: 160px;">Informasi Order</th>
-                            <th style="width: 170px;">No. RO / PO</th>
+                            <th style="width: 160px;">Plant</th>
+                            <th style="width: 140px;">Tanggal</th>
+                            <th style="width: 170px;">No. RO</th>
                             <th style="width: 150px;">Realisasi (Qty / %)</th>
                             <th style="width: 140px;">Status</th>
                         </tr>
@@ -76,44 +77,16 @@
                         <tr wire:key="order-row-{{ $order->id }}">
                             <th>{{ $orders->firstItem() + $loop->index }}</th>
 
-                            {{-- KOLOM GABUNGAN: PLANT, DIVISI, TGL REQUEST --}}
-                            <td>
-                                <div class="fw-bold text-primary text-truncate" title="{{ $order->subsidiary->name ?? '-' }}">
-                                    {{ $order->subsidiary->name ?? '-' }}
-                                </div>
-                                <div class="small text-dark text-truncate" title="{{ $order->division }}">
-                                    {{ $order->division }}
-                                </div>
-                                <div class="text-muted" style="font-size: 0.75rem;">
-                                    <i class="bi bi-calendar3 me-1"></i>{{ \Carbon\Carbon::parse($order->request_date)->format('d/m/Y') }}
-                                </div>
+                            <td> {{ $order->subsidiary->name ?? '-' }}
                             </td>
-
-                            {{-- KOLOM GABUNGAN: NO RO & INFO PO --}}
+                            <td>{{ \Carbon\Carbon::parse($order->date)->format('d-m-Y') }}</td>
                             <td>
                                 <div class="mb-2">
-                                    <span class="small text-muted d-block">Request Order:</span>
                                     <a href="{{ route('request-order.show', $order->id) }}"
                                         class="text-decoration-none fw-bold text-truncate d-block"
                                         wire:navigate>
                                         {{ $order->request_number }}
                                     </a>
-                                </div>
-                                <div class="p-2 border rounded bg-white shadow-sm">
-                                    <span class="small text-muted d-block" style="font-size: 0.7rem;">Purchase Order:</span>
-                                    @php
-                                    $firstItem = $order->items->whereNotNull('po_number')->first();
-                                    @endphp
-                                    @if ($firstItem)
-                                    <div class="fw-bold text-success small text-truncate" title="{{ $firstItem->po_number }}">
-                                        {{ $firstItem->po_number }}
-                                    </div>
-                                    <div class="text-muted small" style="font-size: 0.7rem;">
-                                        <i class="bi bi-calendar-event me-1"></i>{{ \Carbon\Carbon::parse($firstItem->po_date)->format('d/m/Y') }}
-                                    </div>
-                                    @else
-                                    <span class="text-muted small italic" style="font-size: 0.7rem;">- No PO Data -</span>
-                                    @endif
                                 </div>
                             </td>
 
