@@ -14,7 +14,7 @@
             </button>
             <x-buttons.pdf href="{{ route('employees.pdf') }}" />
             <x-buttons.excel href="{{ route('employees.template') }}">
-                Import Template
+                Template
             </x-buttons.excel>
         </div>
 
