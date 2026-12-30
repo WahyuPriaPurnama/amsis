@@ -81,6 +81,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/import', [EmployeeController::class, 'import'])->name('import');
         Route::get('/export-pdf', [EmployeeController::class, 'index_pdf'])->name('pdf');
         Route::get('/export-excel', [EmployeeController::class, 'index_excel'])->name('excel');
+        Route::get('/export-template', [EmployeeController::class, 'exportTemplate'])->name('template');
         Route::get('/{employee}', App\Livewire\Hrd\Employee\EmployeeShow::class)->name('show');
         Route::get('/{employee}/edit', App\Livewire\Hrd\Employee\EmployeeEdit::class)->name('edit');
     });
@@ -144,4 +145,6 @@ Route::middleware('auth')->group(function () {
 
    Route::get('/attendance-log', App\Livewire\Hrd\Attendance\AttendanceLogTable::class)->name('attendance.index');
    Route::get('/LeaveRequest', App\Livewire\Hrd\Leave\LeaveIndex::class)->name('leave.index');
+
+   Route::get('/customs/reconciliation', App\Livewire\Customs\ReconciliationIndex::class)->name('customs.reconciliation.index');
 });
