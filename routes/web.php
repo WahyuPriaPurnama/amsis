@@ -143,8 +143,11 @@ Route::middleware('auth')->group(function () {
         Route::get('/attachment/{id}', [RequestPaymentController::class, 'attachment'])->name('attachment');
     });
 
+    Route::prefix('leave-requests')->name('leave.')->group(function () {
+    Route::get('/', App\Livewire\Hrd\Leave\LeaveIndex::class)->name('index');
+    Route::get('/{id}/pdf', [App\Http\Controllers\HRD\LeaveController::class, 'exportPdf'])->name('pdf');
+});
    Route::get('/attendance-log', App\Livewire\Hrd\Attendance\AttendanceLogTable::class)->name('attendance.index');
-   Route::get('/LeaveRequest', App\Livewire\Hrd\Leave\LeaveIndex::class)->name('leave.index');
 
    Route::get('/customs/reconciliation', App\Livewire\Customs\ReconciliationIndex::class)->name('customs.reconciliation.index');
 });

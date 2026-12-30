@@ -426,4 +426,5 @@ class EmployeeController extends Controller
         $namaFile = 'template-data-karyawan-' . $tgl . '.xlsx';
         return Excel::download(new EmployeeExport(templateOnly: true), $namaFile);
     }
+
 }

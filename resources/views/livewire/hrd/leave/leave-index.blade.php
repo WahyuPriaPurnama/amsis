@@ -52,7 +52,7 @@
                             <th>Durasi</th>
                             <th>Sisa Kuota Aktif</th>
                             <th>Status Approval</th>
-                            <th width="220">Aksi</th>
+                            <th width="240">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -102,6 +102,17 @@
                                         title="Detail & Tanda Tangan">
                                         <i class="bi bi-eye"></i>
                                     </button>
+
+                                    {{-- Export PDF (Stream) --}}
+                                    @if ($row->status === 'approved')
+                                    <a href="{{ route('leave.pdf', $row->id) }}"
+                                        target="_blank"
+                                        rel="noopener"
+                                        class="btn btn-sm btn-danger"
+                                        title="Export PDF (Stream)">
+                                        <i class="bi bi-file-earmark-pdf"></i>
+                                    </a>
+                                    @endif
 
                                     {{-- Tahap 2: Acc Atasan / BOD --}}
                                     @if ($row->status === 'pending')
@@ -257,6 +268,14 @@
                         </div>
                     </div>
                     <div class="modal-footer">
+                        @if ($selectedLeave->status === 'approved')
+                        <a href="{{ route('leave.pdf', $selectedLeave->id) }}"
+                            target="_blank"
+                            rel="noopener"
+                            class="btn btn-danger">
+                            <i class="bi bi-file-earmark-pdf me-1"></i> Export PDF
+                        </a>
+                        @endif
                         <button type="button" wire:click="closeDetailModal" class="btn btn-secondary">Tutup</button>
                     </div>
                 </div>
