@@ -40,11 +40,6 @@
     {{-- Top Action Bar & Logo --}}
     <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
         <div class="d-flex align-items-center gap-2 flex-wrap">
-            <a href="{{ route('employees.index') }}"
-                class="btn btn-secondary btn-sm rounded-3 d-inline-flex align-items-center justify-content-center px-3 py-2"
-                wire:navigate>
-                <i class="bi bi-arrow-left me-1"></i> Kembali
-            </a>
 
             @can('employee.edit')
             <x-buttons.edit href="{{ route('employees.edit', ['employee' => $employee->id]) }}" wire:navigate></x-buttons.edit>
