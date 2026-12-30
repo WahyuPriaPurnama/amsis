@@ -18,6 +18,7 @@ class ReleaseNotes extends Component
         $this->notes = [
             ['text' => 'integrasi sistem absensi untuk plant BOFI 2 Jember', 'updated_at' => '2026-10-28 14:37:00'],
             ['text' => 'penambahan fitur cuti karyawan dengan multilevel approval', 'updated_at' => '2026-12-03 09:15:00'],
+            ['text' => 'export PDF surat cuti karyawan', 'updated_at' => '2026-12-03 09:15:00'],
         ];
 
 
