@@ -1,28 +1,65 @@
 @extends('layouts.app')
 @section('title', 'Dashboard')
 
+@push('styles')
+<style>
+    .dashboard-fill-card .card {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .dashboard-fill-card .card-body {
+        flex: 1 1 auto;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+    }
+
+    #asset-chart {
+        position: relative;
+        min-height: 240px;
+        height: 100%;
+    }
+
+    #asset-chart canvas {
+        width: 100% !important;
+        height: 100% !important;
+    }
+</style>
+@endpush
+
 @section('content')
 <div class="container">
 
     <livewire:release-notes />
 
-    <div class="row g-4">
-        {{-- Bagian Grafik Karyawan --}}
-        <div class="col-md-6">
-            @component('components.dashboard.karyawan')
-            @endcomponent
+    <div class="row g-4 align-items-stretch">
+        {{-- Kolom Kiri: Karyawan (atas) & Asset (bawah) --}}
+        <div class="col-md-6 d-flex flex-column gap-4">
+            <div>
+                @component('components.dashboard.karyawan')
+                @endcomponent
+            </div>
+
+            <div class="flex-grow-1 d-flex flex-column dashboard-fill-card">
+                @component('components.dashboard.asset')
+                @endcomponent
+            </div>
         </div>
 
-        {{-- Bagian Grafik Kendaraan --}}
-        <div class="col-md-6">
-            @component('components.dashboard.kendaraan')
-            @endcomponent
+        {{-- Kolom Kanan: Kendaraan (Pie) --}}
+        <div class="col-md-6 d-flex flex-column dashboard-fill-card">
+            <div class="h-100">
+                @component('components.dashboard.kendaraan')
+                @endcomponent
+            </div>
         </div>
     </div>
 
     {{-- Bagian Live CCTV (MediaMTX WebRTC) --}}
     <div class="row g-4 mt-2">
-        <div class="col-6">
+        <div class="col-md-6">
             <div class="card shadow-sm">
                 <div class="card-header fw-bold d-flex justify-content-between align-items-center">
                     <span>Live CCTV — Timur Gerbang</span>
@@ -40,7 +77,7 @@
                 </div>
             </div>
         </div>
-        <div class="col-6">
+        <div class="col-md-6">
             <div class="card shadow-sm">
                 <div class="card-header fw-bold d-flex justify-content-between align-items-center">
                     <span>Live CCTV — Barat Gerbang</span>
@@ -69,11 +106,13 @@
         const labels = serverData.labels || [];
         const employeeData = serverData.employee || [];
         const vehicleData = serverData.vehicle || [];
+        const assetData = serverData.asset || [];
 
         window.dashboardChartData = {
             labels,
             employeeData,
-            vehicleData
+            vehicleData,
+            assetData
         };
 
         window.initDashboardCharts = function() {
@@ -84,6 +123,9 @@
             }
             if (typeof window.renderVehicleChart === 'function') {
                 window.renderVehicleChart(labels, vehicleData);
+            }
+            if (typeof window.renderAssetChart === 'function') {
+                window.renderAssetChart(labels, assetData);
             }
         };
 

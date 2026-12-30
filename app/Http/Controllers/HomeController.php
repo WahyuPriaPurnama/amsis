@@ -25,13 +25,14 @@ class HomeController extends Controller
     public function index()
     {
         // 1. Ambil semua data plant/subsidiary dari database
-        $subsidiaries = Subsidiary::withCount(['employees', 'vehicles'])->get();
+        $subsidiaries = Subsidiary::withCount(['employees', 'vehicles', 'assets'])->get();
 
-        // 2. Siapkan data untuk Chart.js (Labels dan Data Karyawan)
+        // 2. Siapkan data untuk Chart.js
         $chartData = [
-            'labels'   => $subsidiaries->pluck('name'), // Ambil nama plant otomatis
-            'employee' => $subsidiaries->pluck('employees_count'), // Hasil withCount
+            'labels'   => $subsidiaries->pluck('name'),
+            'employee' => $subsidiaries->pluck('employees_count'),
             'vehicle'  => $subsidiaries->pluck('vehicles_count'),
+            'asset'    => $subsidiaries->pluck('assets_count'),
         ];
 
         // 3. Kirim ke view
