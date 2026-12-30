@@ -69,6 +69,7 @@ class PermissionSeeder extends Seeder
             'request-payment.create',
             'request-payment.edit',
             'request-payment.delete',
+            
             'request-payment.approve-manager',
             'request-payment.approve-bod',
             'request-payment.unapprove',

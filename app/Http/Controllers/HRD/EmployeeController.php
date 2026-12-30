@@ -419,4 +419,11 @@ class EmployeeController extends Controller
 
         return $pdf->stream($filename);
     }
+
+    public function exportTemplate()
+    {
+        $tgl = now()->format('d-M-Y');
+        $namaFile = 'template-data-karyawan-' . $tgl . '.xlsx';
+        return Excel::download(new EmployeeExport(templateOnly: true), $namaFile);
+    }
 }

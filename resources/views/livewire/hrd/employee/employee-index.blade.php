@@ -9,12 +9,13 @@
         <div class="d-flex gap-2 flex-wrap align-items-center">
             <x-buttons.create href="{{ route('employees.create') }}" wire:navigate />
             <x-buttons.excel href="{{ route('employees.excel') }}">Export</x-buttons.excel>
-
             <button type="button" class="btn btn-outline-success" data-bs-toggle="modal" data-bs-target="#importModal" title="Import Excel">
                 <i class="bi bi-file-earmark-excel me-1"></i> Import
             </button>
-
             <x-buttons.pdf href="{{ route('employees.pdf') }}" />
+            <x-buttons.excel href="{{ route('employees.template') }}">
+                Import Template
+            </x-buttons.excel>
         </div>
 
         {{-- Live Search Input --}}

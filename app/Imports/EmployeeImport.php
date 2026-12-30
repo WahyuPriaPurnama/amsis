@@ -18,7 +18,7 @@ class EmployeeImport implements ToCollection, WithHeadingRow
     public function collection(Collection $rows)
     {
         $role = Auth::user()?->roles->pluck('name')->first();
-        $subsidiary_id = match ($role) {
+        $subsidiaryId = match ($role) {
             'super-admin', 'holding-admin' => null,
             'eln-admin' => 2,
             'eln2-admin' => 3,
@@ -29,83 +29,152 @@ class EmployeeImport implements ToCollection, WithHeadingRow
         };
 
         foreach ($rows as $row) {
-            $nip = $row['NIP'] ?? null;
-            $nik = isset($row['NIK']) ? ltrim($row['NIK'], "'") : null;
-            $npwp = isset($row['NPWP']) ? ltrim($row['NPWP'], "'") : null;
+            $nip = $this->cleanString($row['NIP'] ?? null);
+            $nik = $this->cleanString(isset($row['NIK']) ? ltrim((string) $row['NIK'], "'") : null);
+            $npwp = $this->cleanString(isset($row['NPWP']) ? ltrim((string) $row['NPWP'], "'") : null);
 
-            if ($this->isDuplicate($nip, $nik)) {
-                info("⏭️ Skipped import: NIP {$nip} atau NIK {$nik} sudah ada di database.");
+            if (! $nip && ! $nik) {
+                info('⚠️ Skipped import: NIP dan NIK kosong.');
                 continue;
             }
 
-            $employee = Employee::create([
-                'nip' => $nip,
-                'nama' => Str::title($row['NAMA']),
-                'nik' => $nik,
-                'divisi' => $row['DIVISI'],
-                'departemen' => $row['DEPARTEMEN'],
-                'seksi' => $row['SEKSI'],
-                'posisi' => $row['POSISI'],
-                'status_peg' => $row['STATUS PEGAWAI'],
-                'tgl_masuk' => $row['TANGGAL MASUK'],
-                'awal_kontrak' => $row['AWAL KONTRAK'],
-                'akhir_kontrak' => $row['AKHIR KONTRAK'],
-                'tmpt_lahir' => $row['TEMPAT LAHIR'],
-                'tgl_lahir' => $row['TANGGAL LAHIR'],
-                'jenis_kelamin' => $row['L/P'],
-                'alamat' => $row['ALAMAT'],
-                'no_telp' => $row['NO. TELP'],
-                'email' => $row['EMAIL'],
-                'pend_trkhr' => $row['PENDIDIKAN TERAKHIR'],
-                'jurusan' => $row['JURUSAN'],
-                'thn_lulus' => $row['TAHUN LULUS'],
-                'nama_ibu' => $row['NAMA IBU'],
-                'npwp' => $npwp,
-                'status' => $row['STATUS PERKAWINAN'],
-                'jml_ank' => $row['JUMLAH ANAK'],
-                'nama_kd' => $row['NAMA KONTAK DARURAT'],
-                'no_kd' => $row['NOMOR KONTAK DARURAT'],
-                'hubungan' => $row['HUBUNGAN'],
-                'subsidiary_id' => $subsidiary_id ?? $row['PLANT'],
-            ]);
+            // Cari record lama: prioritaskan NIP, lalu fallback ke NIK
+            $existing = $this->findExistingEmployee($nip, $nik);
+            $resolvedSubsidiaryId = $subsidiaryId ?? ($row['PLANT'] ?? $existing?->subsidiary_id);
 
-            if (!User::where('employee_id', $employee->id)->exists()) {
-                $baseEmail = $row['EMAIL'] ?? strtolower(Str::slug($employee->nama, '.'));
-                $uniqueEmail = $this->generateUniqueEmail($baseEmail);
+            $payload = [
+                'nip' => $nip ?? $existing?->nip,
+                'nama' => isset($row['NAMA']) && $row['NAMA'] !== ''
+                    ? Str::title(trim((string) $row['NAMA']))
+                    : $existing?->nama,
+                'nik' => $nik ?? $existing?->nik,
+                'divisi' => $this->valueOrExisting($row['DIVISI'] ?? null, $existing?->divisi),
+                'departemen' => $this->valueOrExisting($row['DEPARTEMEN'] ?? null, $existing?->departemen),
+                'seksi' => $this->valueOrExisting($row['SEKSI'] ?? null, $existing?->seksi),
+                'posisi' => $this->valueOrExisting($row['POSISI'] ?? null, $existing?->posisi),
+                'status_peg' => $this->valueOrExisting($row['STATUS PEGAWAI'] ?? null, $existing?->status_peg),
+                'tgl_masuk' => $this->valueOrExisting($row['TANGGAL MASUK'] ?? null, $existing?->tgl_masuk),
+                'awal_kontrak' => $this->valueOrExisting($row['AWAL KONTRAK'] ?? null, $existing?->awal_kontrak),
+                'akhir_kontrak' => $this->valueOrExisting($row['AKHIR KONTRAK'] ?? null, $existing?->akhir_kontrak),
+                'tmpt_lahir' => $this->valueOrExisting($row['TEMPAT LAHIR'] ?? null, $existing?->tmpt_lahir),
+                'tgl_lahir' => $this->valueOrExisting($row['TANGGAL LAHIR'] ?? null, $existing?->tgl_lahir),
+                'jenis_kelamin' => $this->valueOrExisting($row['L/P'] ?? null, $existing?->jenis_kelamin),
+                'alamat' => $this->valueOrExisting($row['ALAMAT'] ?? null, $existing?->alamat),
+                'no_telp' => $this->valueOrExisting($row['NO. TELP'] ?? null, $existing?->no_telp),
+                'email' => $this->valueOrExisting($row['EMAIL'] ?? null, $existing?->email),
+                'pend_trkhr' => $this->valueOrExisting($row['PENDIDIKAN TERAKHIR'] ?? null, $existing?->pend_trkhr),
+                'jurusan' => $this->valueOrExisting($row['JURUSAN'] ?? null, $existing?->jurusan),
+                'thn_lulus' => $this->valueOrExisting($row['TAHUN LULUS'] ?? null, $existing?->thn_lulus),
+                'nama_ibu' => $this->valueOrExisting($row['NAMA IBU'] ?? null, $existing?->nama_ibu),
+                'npwp' => $npwp ?? $existing?->npwp,
+                'status' => $this->valueOrExisting($row['STATUS PERKAWINAN'] ?? null, $existing?->status),
+                'jml_ank' => $this->valueOrExisting($row['JUMLAH ANAK'] ?? null, $existing?->jml_ank),
+                'nama_kd' => $this->valueOrExisting($row['NAMA KONTAK DARURAT'] ?? null, $existing?->nama_kd),
+                'no_kd' => $this->valueOrExisting($row['NOMOR KONTAK DARURAT'] ?? null, $existing?->no_kd),
+                'hubungan' => $this->valueOrExisting($row['HUBUNGAN'] ?? null, $existing?->hubungan),
+                'subsidiary_id' => $resolvedSubsidiaryId,
+            ];
 
-                $user = User::create([
-                    'name' => Str::title($employee->nama),
-                    'email' => $uniqueEmail,
-                    'password' => bcrypt('Karyawan_2025'),
-                    'employee_id' => $employee->id,
-                    'subsidiary_id' => $employee->subsidiary_id,
-                ]);
-
-                $user->assignRole('employee');
-                info("👤 User dibuat untuk {$employee->nama} | Email: {$uniqueEmail}");
+            if ($existing) {
+                $existing->update($payload);
+                $employee = $existing->fresh();
+                info("🔄 Updated employee: {$employee->nama} (NIP: {$employee->nip})");
             } else {
-                info("⏭️ Skip user: Employee {$employee->nama} sudah memiliki akun.");
+                $employee = Employee::create($payload);
+                info("➕ Created employee: {$employee->nama} (NIP: {$employee->nip})");
             }
+
+            $this->syncUser($employee, $row);
         }
     }
 
-    private function isDuplicate(?string $nip, ?string $nik): bool
+    private function findExistingEmployee(?string $nip, ?string $nik): ?Employee
     {
-        return ($nip && Employee::where('nip', $nip)->exists()) ||
-            ($nik && Employee::where('nik', $nik)->exists());
+        if ($nip) {
+            $byNip = Employee::where('nip', $nip)->first();
+            if ($byNip) {
+                return $byNip;
+            }
+        }
+
+        if ($nik) {
+            return Employee::where('nik', $nik)->first();
+        }
+
+        return null;
+    }
+
+    private function syncUser(Employee $employee, Collection $row): void
+    {
+        $user = User::where('employee_id', $employee->id)->first();
+
+        if (! $user) {
+            $baseEmail = $this->cleanString($row['EMAIL'] ?? null)
+                ?? strtolower(Str::slug($employee->nama, '.')) . '@example.local';
+            $uniqueEmail = $this->generateUniqueEmail($baseEmail);
+
+            $user = User::create([
+                'name' => $employee->nama,
+                'email' => $uniqueEmail,
+                'password' => bcrypt('Karyawan_2025'),
+                'employee_id' => $employee->id,
+                'subsidiary_id' => $employee->subsidiary_id,
+            ]);
+
+            $user->assignRole('employee');
+            info("👤 User dibuat untuk {$employee->nama} | Email: {$uniqueEmail}");
+            return;
+        }
+
+        // Update nama & subsidiary saja; password tidak di-reset agar tidak mengganggu login user
+        $user->update([
+            'name' => $employee->nama,
+            'subsidiary_id' => $employee->subsidiary_id,
+        ]);
+        info("🔄 User disinkronkan untuk {$employee->nama}");
+    }
+
+    private function cleanString(mixed $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $trimmed = trim((string) $value);
+        return $trimmed === '' ? null : $trimmed;
+    }
+
+    private function valueOrExisting(mixed $incoming, mixed $existing): mixed
+    {
+        if ($incoming === null || (is_string($incoming) && trim($incoming) === '')) {
+            return $existing;
+        }
+
+        return $incoming;
     }
 
     private function generateUniqueEmail(string $base): string
     {
-        $email = $base;
-        $counter = 1;
-
-        while (User::where('email', $email)->exists()) {
-            $email = $base . $counter;
-            $counter++;
+        if (! User::where('email', $base)->exists()) {
+            return $base;
         }
 
-        return $email;
+        $parts = explode('@', $base, 2);
+        $local = $parts[0];
+        $domain = $parts[1] ?? null;
+        $counter = 1;
+
+        while (true) {
+            $candidate = $domain
+                ? "{$local}{$counter}@{$domain}"
+                : "{$local}{$counter}";
+
+            if (! User::where('email', $candidate)->exists()) {
+                return $candidate;
+            }
+
+            $counter++;
+        }
     }
 
     public function headingRow(): int

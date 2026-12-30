@@ -67,6 +67,22 @@
                             @include('purchasing.partials.purchasing-menu')
                         </li>
                         @endcanany
+
+                        {{-- Menu Customs --}}
+                        <li class="nav-item dropdown">
+                            <a class="nav-link dropdown-toggle {{ request()->routeIs('customs.*') ? 'active' : '' }}" href="#" role="button" data-bs-toggle="dropdown">
+                                Customs
+                            </a>
+                            <ul class="dropdown-menu">
+                                <li>
+                                    <a class="dropdown-item {{ request()->routeIs('customs.reconciliations.*') ? 'active' : '' }}"
+                                        href="{{ route('customs.reconciliation.index') }}"
+                                        wire:navigate>
+                                        CEISA vs S1
+                                    </a>
+                                </li>
+                            </ul>
+                        </li>
                         @endauth
                     </ul>
 
@@ -78,18 +94,10 @@
                         </li>
                         @endif
                         @else
-                        @php
-                        $hour = now()->hour;
-                        $greeting = match (true) {
-                        $hour < 11=> 'Selamat Pagi',
-                            $hour < 15=> 'Selamat Siang',
-                                $hour < 18=> 'Selamat Sore',
-                                    default => 'Selamat Malam',
-                                    };
-                                    @endphp
+                        
                                     <li class="nav-item dropdown">
                                         <a id="navbarDropdown" class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
-                                            <span class="text-muted me-1">{{ $greeting }},</span>
+                                            <span class="text-muted me-1">Assalamualaikum, </span>
                                             <strong>{{ Auth::user()->name }}</strong>
                                         </a>
 
