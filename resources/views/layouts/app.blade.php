@@ -68,7 +68,7 @@
                         </li>
                         @endcanany
 
-                        {{-- Menu Customs --}}
+                        <!-- {{-- Menu Customs --}}
                         <li class="nav-item dropdown">
                             <a class="nav-link dropdown-toggle {{ request()->routeIs('customs.*') ? 'active' : '' }}" href="#" role="button" data-bs-toggle="dropdown">
                                 Customs
@@ -81,7 +81,7 @@
                                         CEISA vs S1
                                     </a>
                                 </li>
-                            </ul>
+                            </ul> -->
                         </li>
                         @endauth
                     </ul>
