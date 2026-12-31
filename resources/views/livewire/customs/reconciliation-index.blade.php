@@ -98,12 +98,12 @@
 
                 <select wire:model.live="findingCodeFilter" class="form-select form-select-sm w-auto">
                     <option value="">Semua Jenis Temuan</option>
-                    <option value="CEISA_NOT_IN_SMARTONE">Bypass: ada di CEISA, tidak ada di SmartOne</option>
-                    <option value="SMARTONE_NOT_IN_CEISA">ada di SmartOne, tidak ada di CEISA</option>
+                    <option value="CEISA_NOT_IN_SMARTONE">Bypass: CEISA belum di SmartOne</option>
+                    <option value="SMARTONE_NOT_IN_CEISA">SmartOne tidak ada di CEISA</option>
                     <option value="DOC_NUMBER_MISMATCH">Nomor daftar/dokumen beda</option>
                     <option value="DATE_DIFF">Tanggal daftar berbeda</option>
-                    <option value="DATE_DIFF_7D">Selisih tanggal >= 7 hari</option>
                     <option value="BC40_NETTO_DIFF">Selisih berat BC 4.0 (KGM)</option>
+                    <option value="BC40_NETTO_SCALE_DIFF">Indikasi skala berat BC 4.0 (~1000x)</option>
                     <option value="BC40_PCE_DIFF">Selisih jumlah BC 4.0 (PCE)</option>
                     <option value="BC25_TNE_DIFF">Selisih BC 2.5 (TNE)</option>
                     <option value="BC41_CT_DIFF">Selisih BC 4.1 (CT)</option>
@@ -120,9 +120,16 @@
                     class="form-control form-control-sm w-auto">
             </div>
 
-            <div class="form-check form-switch mb-0">
-                <input class="form-check-input" type="checkbox" id="onlyOpenSwitch" wire:model.live="onlyOpen">
-                <label class="form-check-label small" for="onlyOpenSwitch">Hanya belum resolved</label>
+            <div class="d-flex align-items-center gap-3">
+                <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" id="showNonFindingsSwitch" wire:model.live="showNonFindings">
+                    <label class="form-check-label small" for="showNonFindingsSwitch">Tampilkan OK &amp; NO DATA</label>
+                </div>
+
+                <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" id="onlyOpenSwitch" wire:model.live="onlyOpen">
+                    <label class="form-check-label small" for="onlyOpenSwitch">Hanya belum resolved</label>
+                </div>
             </div>
         </div>
 

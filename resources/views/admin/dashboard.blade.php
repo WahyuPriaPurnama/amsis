@@ -98,8 +98,6 @@
     </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-
 <script>
     (function() {
         const serverData = @json($chartData ?? []);
@@ -115,29 +113,38 @@
             assetData
         };
 
-        window.initDashboardCharts = function() {
-            if (typeof Chart === 'undefined') return;
+        let retryTimer = null;
+        let retryCount = 0;
 
-            if (typeof window.renderKaryawanChart === 'function') {
-                window.renderKaryawanChart(labels, employeeData);
+        window.initDashboardCharts = function() {
+            clearTimeout(retryTimer);
+
+            const hasKaryawan = typeof window.renderKaryawanChart === 'function';
+            const hasVehicle = typeof window.renderVehicleChart === 'function';
+            const hasAsset = typeof window.renderAssetChart === 'function';
+
+            if (typeof window.Chart === 'undefined' || (!hasKaryawan && !hasVehicle && !hasAsset)) {
+                if (retryCount < 20) {
+                    retryCount++;
+                    retryTimer = setTimeout(window.initDashboardCharts, 50);
+                }
+                return;
             }
-            if (typeof window.renderVehicleChart === 'function') {
-                window.renderVehicleChart(labels, vehicleData);
-            }
-            if (typeof window.renderAssetChart === 'function') {
-                window.renderAssetChart(labels, assetData);
-            }
+
+            retryCount = 0;
+            if (hasKaryawan) window.renderKaryawanChart(labels, employeeData);
+            if (hasVehicle) window.renderVehicleChart(labels, vehicleData);
+            if (hasAsset) window.renderAssetChart(labels, assetData);
         };
 
-        window.initDashboardCharts();
+        const triggerInit = () => {
+            retryCount = 0;
+            window.initDashboardCharts?.();
+        };
+
+        document.addEventListener('DOMContentLoaded', triggerInit);
+        document.addEventListener('livewire:navigated', triggerInit);
+        window.addEventListener('pageshow', triggerInit);
     })();
-
-    document.addEventListener('DOMContentLoaded', function() {
-        window.initDashboardCharts?.();
-    });
-
-    document.addEventListener('livewire:navigated', function() {
-        window.initDashboardCharts?.();
-    });
 </script>
 @endsection

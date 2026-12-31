@@ -14,6 +14,7 @@
     "dependencies": {
         "alpinejs": "^3.14.9",
         "bootstrap-icons": "^1.13.1",
+        "chart.js": "^4.6.4",
         "ffmpeg": "^0.0.4",
         "vite": "^6.3.5"
     },

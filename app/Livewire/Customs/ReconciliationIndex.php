@@ -5,6 +5,7 @@ namespace App\Livewire\Customs;
 use App\Models\Customs\CeisaReconciliation;
 use App\Models\Customs\CeisaReconciliationFinding;
 use App\Services\Customs\CeisaItComparisonService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -33,6 +34,7 @@ class ReconciliationIndex extends Component
     public string $findingCodeFilter = '';
     public string $search = '';
     public bool $onlyOpen = false;
+    public bool $showNonFindings = false;
 
     public function mount(): void
     {
@@ -54,6 +56,10 @@ class ReconciliationIndex extends Component
         $this->resetPage();
     }
     public function updatedOnlyOpen(): void
+    {
+        $this->resetPage();
+    }
+    public function updatedShowNonFindings(): void
     {
         $this->resetPage();
     }
@@ -188,7 +194,7 @@ class ReconciliationIndex extends Component
             $out = fopen('php://output', 'w');
             fputcsv($out, ['Kode Temuan', 'Temuan', 'Nomor AJU', 'Kode Dokumen', 'Nomor Dokumen', 'Satuan', 'Detail', 'Status', 'Resolved At']);
 
-            $batch->findings()
+            $this->buildFindingsQuery($batch->id)
                 ->orderBy('id')
                 ->chunk(500, function ($rows) use ($out): void {
                     foreach ($rows as $row) {
@@ -208,6 +214,42 @@ class ReconciliationIndex extends Component
 
             fclose($out);
         }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    private function buildFindingsQuery(int $reconciliationId): Builder
+    {
+        $query = CeisaReconciliationFinding::query()
+            ->where('reconciliation_id', $reconciliationId);
+
+        if ($this->statusFilter !== '') {
+            $query->where('status', $this->statusFilter);
+        } elseif (
+            ! $this->showNonFindings
+            && ! $this->onlyOpen
+            && $this->findingCodeFilter === ''
+            && trim($this->search) === ''
+        ) {
+            $query->where('status', 'TEMUAN');
+        }
+
+        if ($this->findingCodeFilter !== '') {
+            $query->where('finding_code', $this->findingCodeFilter);
+        }
+
+        if ($this->onlyOpen) {
+            $query->where('status', 'TEMUAN')->whereNull('resolved_at');
+        }
+
+        if (trim($this->search) !== '') {
+            $term = '%' . trim($this->search) . '%';
+            $query->where(function (Builder $q) use ($term): void {
+                $q->where('nomor_aju', 'like', $term)
+                    ->orWhere('nomor_dokumen', 'like', $term)
+                    ->orWhere('temuan', 'like', $term);
+            });
+        }
+
+        return $query;
     }
 
     private function resolveSelectedBatch(): ?CeisaReconciliation
@@ -453,35 +495,9 @@ class ReconciliationIndex extends Component
             ? ($batches->firstWhere('id', $this->selectedBatchId) ?? CeisaReconciliation::query()->find($this->selectedBatchId))
             : $batches->first();
 
-        if ($selectedReconciliation) {
-            $query = CeisaReconciliationFinding::query()
-                ->where('reconciliation_id', $selectedReconciliation->id);
-
-            if ($this->statusFilter !== '') {
-                $query->where('status', $this->statusFilter);
-            }
-
-            if ($this->findingCodeFilter !== '') {
-                $query->where('finding_code', $this->findingCodeFilter);
-            }
-
-            if ($this->onlyOpen) {
-                $query->where('status', 'TEMUAN')->whereNull('resolved_at');
-            }
-
-            if (trim($this->search) !== '') {
-                $term = '%' . trim($this->search) . '%';
-                $query->where(function ($q) use ($term): void {
-                    $q->where('nomor_aju', 'like', $term)
-                        ->orWhere('nomor_dokumen', 'like', $term)
-                        ->orWhere('temuan', 'like', $term);
-                });
-            }
-
-            $findings = $query->orderBy('id')->paginate(15);
-        } else {
-            $findings = CeisaReconciliationFinding::query()->whereRaw('1 = 0')->paginate(15);
-        }
+        $findings = $selectedReconciliation
+            ? $this->buildFindingsQuery($selectedReconciliation->id)->orderBy('id')->paginate(15)
+            : CeisaReconciliationFinding::query()->whereRaw('1 = 0')->paginate(15);
 
         return view('livewire.customs.reconciliation-index', [
             'batches'                => $batches,
