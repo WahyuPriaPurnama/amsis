@@ -54,7 +54,7 @@
     {{-- Ringkasan Batch Terpilih --}}
     @if ($selectedReconciliation)
     <div class="row g-3 mb-4">
-        <div class="col-md-4">
+        <div class="col-md-8">
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-body">
                     <div class="text-muted small">Batch</div>
@@ -68,16 +68,8 @@
         <div class="col-md-4">
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-body">
-                    <div class="text-muted small">Jumlah Baris</div>
-                    <div class="fs-4 fw-bold">{{ $selectedReconciliation->total_findings }}</div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-body">
-                    <div class="text-muted small">Temuan</div>
-                    <div class="fs-4 fw-bold text-danger">{{ $selectedReconciliation->open_findings }}</div>
+                    <div class="text-muted small">Total Temuan</div>
+                    <div class="fs-4 fw-bold text-danger">{{ $selectedReconciliation->total_findings }}</div>
                 </div>
             </div>
         </div>
@@ -122,13 +114,11 @@
                         <th>Dokumen</th>
                         <th>Satuan</th>
                         <th>Detail</th>
-                        <th>Status</th>
-                        <th class="text-end">Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse ($findings as $finding)
-                    <tr class="{{ $finding->status === 'TEMUAN' && is_null($finding->resolved_at) ? 'table-danger' : '' }}">
+                    <tr class="{{ $finding->status === 'TEMUAN' ? 'table-danger' : '' }}">
                         <td class="fw-medium">{{ $finding->temuan }}</td>
                         <td class="font-monospace small">{{ $finding->nomor_aju ?? '-' }}</td>
                         <td class="small">
@@ -140,33 +130,10 @@
                         </td>
                         <td class="small">{{ $finding->kode_satuan ?? '-' }}</td>
                         <td class="small">{{ $finding->detail }}</td>
-                        <td>
-                            @if ($finding->status === 'TEMUAN' && is_null($finding->resolved_at))
-                            <span class="badge text-bg-danger">OPEN</span>
-                            @elseif ($finding->status === 'TEMUAN')
-                            <span class="badge text-bg-secondary">RESOLVED</span>
-                            @elseif ($finding->status === 'OK')
-                            <span class="badge text-bg-success">OK</span>
-                            @else
-                            <span class="badge text-bg-warning">NO DATA</span>
-                            @endif
-                        </td>
-                        <td class="text-end">
-                            @if ($finding->status === 'TEMUAN' && is_null($finding->resolved_at))
-                            <button
-                                type="button"
-                                wire:click="resolveFinding({{ $finding->id }})"
-                                class="btn btn-sm btn-outline-primary">
-                                Tandai Selesai
-                            </button>
-                            @else
-                            <span class="text-muted small">-</span>
-                            @endif
-                        </td>
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="7" class="text-center py-4 text-muted">
+                        <td colspan="5" class="text-center py-4 text-muted">
                             <i class="bi bi-inbox fs-3 d-block mb-1"></i>
                             Data temuan rekonsiliasi tidak ditemukan.
                         </td>
@@ -196,7 +163,7 @@
                         <th>Tanggal Proses</th>
                         <th>File CEISA</th>
                         <th>File SmartOne</th>
-                        <th>Open / Total</th>
+                        <th>Temuan</th>
                         <th class="text-end">Pilih</th>
                     </tr>
                 </thead>
@@ -207,7 +174,7 @@
                         <td class="small">{{ $batch->created_at?->format('d M Y H:i') }}</td>
                         <td class="small">{{ $batch->ceisa_filename }}</td>
                         <td class="small">{{ $batch->it_filename }}</td>
-                        <td class="small">{{ $batch->open_findings }} / {{ $batch->total_findings }}</td>
+                        <td class="small">{{ $batch->total_findings }}</td>
                         <td class="text-end">
                             <button
                                 type="button"

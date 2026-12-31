@@ -58,21 +58,17 @@ class CeisaItComparisonService
             })
             ->unique(fn(array $h) => trim((string) ($h['nomor_aju'] ?? '')));
 
-        if ($missingInS1->isEmpty()) {
-            $findings[] = $this->makeFinding('CEISA_NOT_IN_SMARTONE', 'Ada di CEISA (HEADER), tidak ada di SmartOne (potensi bypass)', null, null, null, null, '0 dokumen bypass terdeteksi', 'OK');
-        } else {
-            foreach ($missingInS1 as $hdr) {
-                $findings[] = $this->makeFinding(
-                    'CEISA_NOT_IN_SMARTONE',
-                    'Ada di CEISA (HEADER), tidak ada di SmartOne (potensi bypass)',
-                    $hdr['nomor_aju'] ?? null,
-                    $hdr['kode_dokumen'] ?? null,
-                    $hdr['nomor_daftar'] ?? null,
-                    null,
-                    sprintf('Tanggal daftar CEISA: %s | Netto: %.2f', $hdr['tanggal_daftar'] ?? '-', (float) ($hdr['netto'] ?? 0)),
-                    'TEMUAN'
-                );
-            }
+        foreach ($missingInS1 as $hdr) {
+            $findings[] = $this->makeFinding(
+                'CEISA_NOT_IN_SMARTONE',
+                'Ada di CEISA (HEADER), tidak ada di SmartOne (potensi bypass)',
+                $hdr['nomor_aju'] ?? null,
+                $hdr['kode_dokumen'] ?? null,
+                $hdr['nomor_daftar'] ?? null,
+                null,
+                sprintf('Tanggal daftar CEISA: %s | Netto: %.2f', $hdr['tanggal_daftar'] ?? '-', (float) ($hdr['netto'] ?? 0)),
+                'TEMUAN'
+            );
         }
 
         // 1b. Ada di SmartOne (Laporan Pemasukan), tidak ada di CEISA (ekstra / beda export)
@@ -85,55 +81,38 @@ class CeisaItComparisonService
             })
             ->unique(fn(array $r) => trim((string) ($r['nomor_aju'] ?? '')));
 
-        if ($missingInCeisa->isEmpty()) {
-            $findings[] = $this->makeFinding('SMARTONE_NOT_IN_CEISA', 'Ada di SmartOne (Laporan Pemasukan), tidak ada di CEISA (ekstra / beda export)', null, null, null, null, '0 dokumen berlebih di SmartOne', 'OK');
-        } else {
-            foreach ($missingInCeisa as $row) {
-                $findings[] = $this->makeFinding(
-                    'SMARTONE_NOT_IN_CEISA',
-                    'Ada di SmartOne (Laporan Pemasukan), tidak ada di CEISA (ekstra / beda export)',
-                    $row['nomor_aju'] ?? null,
-                    $row['kode_dokumen'] ?? null,
-                    $row['nomor_dokumen'] ?? null,
-                    $row['kode_satuan'] ?? null,
-                    sprintf('Tanggal SmartOne: %s | Netto: %.2f', $row['tanggal_dokumen'] ?? '-', (float) ($row['netto'] ?? 0)),
-                    'TEMUAN'
-                );
-            }
+        foreach ($missingInCeisa as $row) {
+            $findings[] = $this->makeFinding(
+                'SMARTONE_NOT_IN_CEISA',
+                'Ada di SmartOne (Laporan Pemasukan), tidak ada di CEISA (ekstra / beda export)',
+                $row['nomor_aju'] ?? null,
+                $row['kode_dokumen'] ?? null,
+                $row['nomor_dokumen'] ?? null,
+                $row['kode_satuan'] ?? null,
+                sprintf('Tanggal SmartOne: %s | Netto: %.2f', $row['tanggal_dokumen'] ?? '-', (float) ($row['netto'] ?? 0)),
+                'TEMUAN'
+            );
         }
 
         // 1c. Key mismatch: AJU sama tetapi Nomor Daftar / Nomor Dokumen berbeda
-        $keyMismatches = [];
         foreach ($ceisaByAju as $aju => $cRows) {
-            if ($aju === '' || ! $s1ByAju->has($aju)) {
+            $ajuKey = (string) $aju;
+            if ($ajuKey === '' || ! $s1ByAju->has($ajuKey)) {
                 continue;
             }
 
             $cDaftar = $this->normalizeDocNumber((string) ($cRows->first()['nomor_daftar'] ?? ''));
-            $sDoc = $this->normalizeDocNumber((string) ($s1ByAju->get($aju)->first()['nomor_dokumen'] ?? ''));
+            $sDoc = $this->normalizeDocNumber((string) ($s1ByAju->get($ajuKey)->first()['nomor_dokumen'] ?? ''));
 
             if ($cDaftar !== '' && $sDoc !== '' && $cDaftar !== $sDoc) {
-                $keyMismatches[] = [
-                    'aju'      => (string) $aju,
-                    'kode_dok' => $cRows->first()['kode_dokumen'] ?? null,
-                    'c_daftar' => $cDaftar,
-                    's_doc'    => $sDoc,
-                ];
-            }
-        }
-
-        if ($keyMismatches === []) {
-            $findings[] = $this->makeFinding('DOC_NUMBER_MISMATCH', 'Nomor daftar/dokumen berbeda pada AJU sama', null, null, null, null, '0 ketidaksesuaian nomor dokumen', 'OK');
-        } else {
-            foreach ($keyMismatches as $m) {
                 $findings[] = $this->makeFinding(
                     'DOC_NUMBER_MISMATCH',
                     'Nomor daftar/dokumen berbeda pada AJU sama',
-                    $m['aju'],
-                    $m['kode_dok'],
-                    $m['c_daftar'],
+                    $ajuKey,
+                    $cRows->first()['kode_dokumen'] ?? null,
+                    $cDaftar,
                     null,
-                    sprintf('CEISA: %s vs SmartOne: %s', $m['c_daftar'], $m['s_doc']),
+                    sprintf('CEISA: %s vs SmartOne: %s', $cDaftar, $sDoc),
                     'TEMUAN'
                 );
             }
@@ -177,7 +156,7 @@ class CeisaItComparisonService
             }
         }
 
-        $this->pushDateDiffFindings($findings, 'DATE_DIFF', 'Tanggal daftar berbeda', $diffRows, '0 dokumen berbeda tanggal');
+        $this->pushDateDiffFindings($findings, 'DATE_DIFF', 'Tanggal daftar berbeda', $diffRows);
     }
 
     private function appendQuantityAndWeightFindings(
@@ -204,8 +183,7 @@ class CeisaItComparisonService
             $docByAju,
             $matchedAjus,
             '40',
-            'PCE',
-            'Tidak ada selisih jumlah BC 4.0 (PCE)'
+            'PCE'
         );
 
         // BC 2.5 TNE
@@ -213,10 +191,8 @@ class CeisaItComparisonService
         $ceisa25Tne = $this->sumByAju($this->filterBarangByCodeAndUnit($ceisaBarang, $aju25Ceisa, 'TNE'), 'nomor_aju', 'jumlah_satuan');
         $s125Tne = $this->sumByAju($this->filterByCodeAndUnit($smartOneRows, 'kode_dokumen', '25', 'TNE'), 'nomor_aju', 'quantity');
 
-        if ($ceisa25Tne->isEmpty() && $s125Tne->isEmpty()) {
-            $findings[] = $this->makeFinding('BC25_TNE_DIFF', 'Selisih BC 2.5 satuan ton (TNE)', null, '25', null, 'TNE', 'Tidak ada data BC 2.5 / TNE pada file', 'NO_DATA');
-        } else {
-            $this->pushNumericDiffFindings($findings, 'BC25_TNE_DIFF', 'Selisih BC 2.5 satuan ton (TNE)', $ceisa25Tne, $s125Tne, $docByAju, $matchedAjus, '25', 'TNE', 'Tidak ada selisih BC 2.5 (TNE)');
+        if (! ($ceisa25Tne->isEmpty() && $s125Tne->isEmpty())) {
+            $this->pushNumericDiffFindings($findings, 'BC25_TNE_DIFF', 'Selisih BC 2.5 satuan ton (TNE)', $ceisa25Tne, $s125Tne, $docByAju, $matchedAjus, '25', 'TNE');
         }
 
         // BC 4.1 (CT, PCE, Total Qty)
@@ -225,15 +201,6 @@ class CeisaItComparisonService
         $s141 = $smartOneRows->where('kode_dokumen', '41');
 
         if ($ceisa41Barang->isEmpty() && $s141->isEmpty()) {
-            foreach (
-                [
-                    ['BC41_CT_DIFF', 'Selisih BC 4.1 satuan karton (CT)', 'CT'],
-                    ['BC41_PCE_DIFF', 'Selisih BC 4.1 satuan PCE', 'PCE'],
-                    ['BC41_QTY_DIFF', 'Dokumen BC 4.1 dengan jumlah berbeda', null],
-                ] as [$code, $label, $unit]
-            ) {
-                $findings[] = $this->makeFinding($code, $label, null, '41', null, $unit, 'Tidak ada data BC 4.1 pada file', 'NO_DATA');
-            }
             return;
         }
 
@@ -247,8 +214,7 @@ class CeisaItComparisonService
                 $docByAju,
                 $matchedAjus,
                 '41',
-                $unit,
-                "Tidak ada selisih BC 4.1 ({$unit})"
+                $unit
             );
         }
 
@@ -261,8 +227,7 @@ class CeisaItComparisonService
             $docByAju,
             $matchedAjus,
             '41',
-            null,
-            'Tidak ada selisih jumlah BC 4.1'
+            null
         );
     }
 
@@ -277,12 +242,10 @@ class CeisaItComparisonService
             ->intersect($s1Map->keys())
             ->filter(fn($aju) => $matchedAjus->has($aju));
 
-        $scaleDiffs = [];
-        $diffs = [];
-
         foreach ($commonAjus as $aju) {
-            $cVal = (float) ($ceisaMap->get($aju) ?? 0);
-            $sVal = (float) ($s1Map->get($aju) ?? 0);
+            $ajuKey = (string) $aju;
+            $cVal = (float) ($ceisaMap->get($ajuKey) ?? 0);
+            $sVal = (float) ($s1Map->get($ajuKey) ?? 0);
             $diff = $cVal - $sVal;
 
             if (abs($diff) <= self::NUMERIC_EPSILON) {
@@ -290,40 +253,28 @@ class CeisaItComparisonService
             }
 
             if ($sVal > 0 && $cVal >= 1000 && abs(($cVal / $sVal) - 1000) <= 200) {
-                $scaleDiffs[] = [(string) $aju, $cVal, $sVal, $diff];
+                $findings[] = $this->makeFinding(
+                    'BC40_NETTO_SCALE_DIFF',
+                    'Indikasi skala/satuan berat BC 4.0 (~1000x / Ton)',
+                    $ajuKey,
+                    '40',
+                    $docByAju->get($ajuKey),
+                    'KGM',
+                    sprintf('CEISA: %.2f vs SmartOne: %.2f (rasio %.2fx, selisih %.2f)', $cVal, $sVal, $cVal / $sVal, $diff),
+                    'TEMUAN'
+                );
             } else {
-                $diffs[] = [(string) $aju, $cVal, $sVal, $diff];
-            }
-        }
-
-        if ($diffs === []) {
-            $findings[] = $this->makeFinding('BC40_NETTO_DIFF', 'Selisih berat BC 4.0 (KGM)', null, '40', null, 'KGM', 'Tidak ada selisih berat BC 4.0', 'OK');
-        } else {
-            foreach ($diffs as [$aju, $cVal, $sVal, $diff]) {
                 $findings[] = $this->makeFinding(
                     'BC40_NETTO_DIFF',
                     'Selisih berat BC 4.0 (KGM)',
-                    $aju,
+                    $ajuKey,
                     '40',
-                    $docByAju->get($aju),
+                    $docByAju->get($ajuKey),
                     'KGM',
                     sprintf('CEISA: %.2f vs SmartOne: %.2f (selisih %.2f)', $cVal, $sVal, $diff),
                     'TEMUAN'
                 );
             }
-        }
-
-        foreach ($scaleDiffs as [$aju, $cVal, $sVal, $diff]) {
-            $findings[] = $this->makeFinding(
-                'BC40_NETTO_SCALE_DIFF',
-                'Indikasi skala/satuan berat BC 4.0 (~1000x / Ton)',
-                $aju,
-                '40',
-                $docByAju->get($aju),
-                'KGM',
-                sprintf('CEISA: %.2f vs SmartOne: %.2f (rasio %.2fx, selisih %.2f)', $cVal, $sVal, $sVal > 0 ? $cVal / $sVal : 0, $diff),
-                'TEMUAN'
-            );
         }
     }
 
@@ -332,37 +283,49 @@ class CeisaItComparisonService
         $satCeisa = $ceisaBarang->pluck('kode_satuan')->filter()->map(fn($u) => strtoupper(trim((string) $u)))->unique();
         $satS1 = $smartOneRows->pluck('kode_satuan')->filter()->map(fn($u) => strtoupper(trim((string) $u)))->unique();
 
-        $onlyCeisaUnits = $satCeisa->diff($satS1)->values();
-        if ($onlyCeisaUnits->isEmpty()) {
-            $findings[] = $this->makeFinding('UNIT_ONLY_CEISA', 'Kode satuan hanya muncul di CEISA', null, null, null, null, 'Tidak ada', 'OK');
-        } else {
-            foreach ($onlyCeisaUnits as $unit) {
-                $findings[] = $this->makeFinding('UNIT_ONLY_CEISA', 'Kode satuan hanya muncul di CEISA', null, null, null, $unit, "Satuan {$unit} hanya ada di CEISA", 'TEMUAN');
-            }
+        foreach ($satCeisa->diff($satS1)->values() as $unit) {
+            $findings[] = $this->makeFinding(
+                'UNIT_ONLY_CEISA',
+                'Kode satuan hanya muncul di CEISA',
+                null,
+                null,
+                null,
+                $unit,
+                "Satuan {$unit} hanya ada di CEISA",
+                'TEMUAN'
+            );
         }
 
         $emptyS1Units = $smartOneRows->filter(fn(array $r) => trim((string) ($r['kode_satuan'] ?? '')) === '');
-        $onlyS1Units = $satS1->diff($satCeisa)->values();
+        foreach ($emptyS1Units as $row) {
+            $findings[] = $this->makeFinding(
+                'UNIT_EMPTY_OR_ONLY_SMARTONE',
+                'Satuan kosong di SmartOne atau hanya ada di SmartOne',
+                $row['nomor_aju'] ?? null,
+                $row['kode_dokumen'] ?? null,
+                $row['nomor_dokumen'] ?? null,
+                null,
+                'KODE SATUAN kosong di SmartOne',
+                'TEMUAN'
+            );
+        }
 
-        if ($emptyS1Units->isEmpty() && $onlyS1Units->isEmpty()) {
-            $findings[] = $this->makeFinding('UNIT_EMPTY_OR_ONLY_SMARTONE', 'Satuan kosong di SmartOne atau hanya ada di SmartOne', null, null, null, null, 'Tidak ada', 'OK');
-        } else {
-            foreach ($emptyS1Units as $row) {
-                $findings[] = $this->makeFinding('UNIT_EMPTY_OR_ONLY_SMARTONE', 'Satuan kosong di SmartOne atau hanya ada di SmartOne', $row['nomor_aju'] ?? null, $row['kode_dokumen'] ?? null, $row['nomor_dokumen'] ?? null, null, 'KODE SATUAN kosong di SmartOne', 'TEMUAN');
-            }
-            foreach ($onlyS1Units as $unit) {
-                $findings[] = $this->makeFinding('UNIT_EMPTY_OR_ONLY_SMARTONE', 'Satuan kosong di SmartOne atau hanya ada di SmartOne', null, null, null, $unit, "Satuan {$unit} hanya ada di SmartOne", 'TEMUAN');
-            }
+        foreach ($satS1->diff($satCeisa)->values() as $unit) {
+            $findings[] = $this->makeFinding(
+                'UNIT_EMPTY_OR_ONLY_SMARTONE',
+                'Satuan kosong di SmartOne atau hanya ada di SmartOne',
+                null,
+                null,
+                null,
+                $unit,
+                "Satuan {$unit} hanya ada di SmartOne",
+                'TEMUAN'
+            );
         }
     }
 
-    private function pushDateDiffFindings(array &$findings, string $code, string $label, array $rows, string $okText): void
+    private function pushDateDiffFindings(array &$findings, string $code, string $label, array $rows): void
     {
-        if ($rows === []) {
-            $findings[] = $this->makeFinding($code, $label, null, null, null, null, $okText, 'OK');
-            return;
-        }
-
         foreach ($rows as $row) {
             $findings[] = $this->makeFinding(
                 $code,
@@ -386,37 +349,28 @@ class CeisaItComparisonService
         Collection $docByAju,
         Collection $matchedAjus,
         ?string $kodeDok,
-        ?string $unit,
-        string $okText
+        ?string $unit
     ): void {
         $commonAjus = $ceisaMap->keys()
             ->intersect($s1Map->keys())
             ->filter(fn($aju) => $matchedAjus->has($aju));
 
-        $diffs = [];
-
         foreach ($commonAjus as $aju) {
-            $cVal = (float) ($ceisaMap->get($aju) ?? 0);
-            $sVal = (float) ($s1Map->get($aju) ?? 0);
+            $ajuKey = (string) $aju;
+            $cVal = (float) ($ceisaMap->get($ajuKey) ?? 0);
+            $sVal = (float) ($s1Map->get($ajuKey) ?? 0);
             $diff = $cVal - $sVal;
 
-            if (abs($diff) > self::NUMERIC_EPSILON) {
-                $diffs[] = [(string) $aju, $cVal, $sVal, $diff];
+            if (abs($diff) <= self::NUMERIC_EPSILON) {
+                continue;
             }
-        }
 
-        if ($diffs === []) {
-            $findings[] = $this->makeFinding($code, $label, null, $kodeDok, null, $unit, $okText, 'OK');
-            return;
-        }
-
-        foreach ($diffs as [$aju, $cVal, $sVal, $diff]) {
             $findings[] = $this->makeFinding(
                 $code,
                 $label,
-                $aju,
+                $ajuKey,
                 $kodeDok,
-                $docByAju->get($aju),
+                $docByAju->get($ajuKey),
                 $unit,
                 sprintf('CEISA: %.2f vs SmartOne: %.2f (selisih %.2f)', $cVal, $sVal, $diff),
                 'TEMUAN'
