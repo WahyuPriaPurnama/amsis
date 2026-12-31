@@ -230,7 +230,7 @@ class ReconciliationIndex extends Component
             throw new \RuntimeException('Sheet HEADER tidak ditemukan pada file CEISA.');
         }
 
-        $headerMatrix = $headerSheet->toArray(null, true, true, false);
+        $headerMatrix = $headerSheet->toArray(null, true, false, false);
         $headerRow = $this->detectHeaderRow($headerMatrix, ['NOMOR AJU', 'NOMOR DAFTAR'], 1);
         $headerRows = $this->matrixToAssocRows($headerMatrix, $headerRow);
 
@@ -241,14 +241,14 @@ class ReconciliationIndex extends Component
                 'kode_dokumen'   => $this->cleanCode($r['KODE DOKUMEN'] ?? ''),
                 'nomor_daftar'   => $this->cleanDoc($r['NOMOR DAFTAR'] ?? ''),
                 'tanggal_daftar' => $this->normalizeDate($r['TANGGAL DAFTAR'] ?? null),
-                'netto'          => (float) ($r['NETTO'] ?? 0),
+                'netto'          => $this->normalizeNumber($r['NETTO'] ?? 0),
             ])
             ->values();
 
         $barang = collect();
         $barangSheet = $spreadsheet->getSheetByName('BARANG');
         if ($barangSheet) {
-            $barangMatrix = $barangSheet->toArray(null, true, true, false);
+            $barangMatrix = $barangSheet->toArray(null, true, false, false);
             $barangHeaderRow = $this->detectHeaderRow($barangMatrix, ['NOMOR AJU', 'KODE SATUAN'], 1);
             $barangRows = $this->matrixToAssocRows($barangMatrix, $barangHeaderRow);
 
@@ -257,8 +257,8 @@ class ReconciliationIndex extends Component
                 ->map(fn(array $r): array => [
                     'nomor_aju'     => trim((string) ($r['NOMOR AJU'] ?? '')),
                     'kode_satuan'   => strtoupper(trim((string) ($r['KODE SATUAN'] ?? ''))),
-                    'jumlah_satuan' => (float) ($r['JUMLAH SATUAN'] ?? 0),
-                    'netto'         => (float) ($r['NETTO'] ?? 0),
+                    'jumlah_satuan' => $this->normalizeNumber($r['JUMLAH SATUAN'] ?? 0),
+                    'netto'         => $this->normalizeNumber($r['NETTO'] ?? 0),
                 ])
                 ->values();
         }
@@ -273,7 +273,7 @@ class ReconciliationIndex extends Component
     {
         $spreadsheet = IOFactory::load($path);
         $sheet = $spreadsheet->getSheetByName('Sheet1') ?? $spreadsheet->getSheet(0);
-        $matrix = $sheet->toArray(null, true, true, false);
+        $matrix = $sheet->toArray(null, true, false, false);
 
         $headerRow = $this->detectHeaderRow($matrix, ['NOMOR AJU', 'NOMOR DOKUMEN'], 3);
         $rows = $this->matrixToAssocRows($matrix, $headerRow);
@@ -286,8 +286,8 @@ class ReconciliationIndex extends Component
                 'nomor_dokumen'   => $this->cleanDoc($r['NOMOR DOKUMEN'] ?? ''),
                 'tanggal_dokumen' => $this->normalizeDate($r['TANGGAL DOKUMEN'] ?? null),
                 'kode_satuan'     => strtoupper(trim((string) ($r['KODE SATUAN'] ?? ''))),
-                'quantity'        => (float) ($r['QUANTITY'] ?? 0),
-                'netto'           => (float) ($r['NETTO'] ?? 0),
+                'quantity'        => $this->normalizeNumber($r['QUANTITY'] ?? 0),
+                'netto'           => $this->normalizeNumber($r['NETTO'] ?? 0),
             ])
             ->values();
     }
@@ -365,24 +365,51 @@ class ReconciliationIndex extends Component
         return ctype_digit($s) ? str_pad($s, 6, '0', STR_PAD_LEFT) : $s;
     }
 
+    private function normalizeNumber(mixed $value): float
+    {
+        if ($value === null || $value === '') {
+            return 0.0;
+        }
+
+        if (is_int($value) || is_float($value)) {
+            return (float) $value;
+        }
+
+        $clean = str_replace(' ', '', trim((string) $value));
+        if ($clean === '' || strtoupper($clean) === 'NAN') {
+            return 0.0;
+        }
+
+        if (str_contains($clean, '.') && str_contains($clean, ',')) {
+            if (strrpos($clean, ',') > strrpos($clean, '.')) {
+                $clean = str_replace('.', '', $clean);
+                $clean = str_replace(',', '.', $clean);
+            } else {
+                $clean = str_replace(',', '', $clean);
+            }
+        } elseif (str_contains($clean, ',')) {
+            $clean = str_replace(',', '.', $clean);
+        } elseif (preg_match('/^\d{1,3}(\.\d{3})+$/', $clean)) {
+            $clean = str_replace('.', '', $clean);
+        }
+
+        return is_numeric($clean) ? (float) $clean : 0.0;
+    }
+
     private function normalizeDate(mixed $value): ?string
     {
         if ($value === null || $value === '') {
             return null;
         }
 
-        // 1. Jika DateTime / Carbon object dari PhpSpreadsheet
         if ($value instanceof \DateTimeInterface) {
             return $value->format('Y-m-d');
         }
 
-        // 2. Jika Excel serial date (angka)
         if (is_numeric($value)) {
             $num = (float) $value;
-            // Hindari kasus angka 6 digit yang sebenarnya bukan serial date
             if ($num > 20000 && $num < 80000) {
-                $ts = ExcelDate::excelToTimestamp($num);
-                return gmdate('Y-m-d', $ts);
+                return gmdate('Y-m-d', ExcelDate::excelToTimestamp($num));
             }
         }
 
@@ -391,15 +418,12 @@ class ReconciliationIndex extends Component
             return null;
         }
 
-        // Ambil bagian tanggal saja jika ada jam
         $clean = preg_split('/[\sT]+/', $clean)[0] ?? $clean;
 
-        // 3. Perbaiki tahun 4-digit yang terpotong jadi 0026 -> 2026
         if (preg_match('/^00(\d{2})-(\d{2})-(\d{2})$/', $clean, $m)) {
             return "20{$m[1]}-{$m[2]}-{$m[3]}";
         }
 
-        // 4. Format standar 4-digit year
         foreach (['Y-m-d', 'd-m-Y', 'd/m/Y', 'Y/m/d', 'm/d/Y'] as $fmt) {
             $dt = \DateTimeImmutable::createFromFormat('!' . $fmt, $clean);
             if ($dt !== false && $dt->format($fmt) === $clean) {
@@ -407,7 +431,6 @@ class ReconciliationIndex extends Component
             }
         }
 
-        // 5. Format 2-digit year (dd/mm/yy atau dd-mm-yy)
         foreach (['d-m-y', 'd/m/y'] as $fmt) {
             $dt = \DateTimeImmutable::createFromFormat('!' . $fmt, $clean);
             if ($dt !== false && $dt->format($fmt) === $clean) {

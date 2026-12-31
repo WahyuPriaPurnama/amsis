@@ -146,44 +146,5 @@
     </div>
 
     <hr>
-
-    {{-- Table Employee List --}}
-    <div class="table-responsive">
-        <table class="table table-hover align-middle">
-            <thead class="table-light">
-                <tr>
-                    <th width="5%">NO</th>
-                    <th>NAMA KARYAWAN</th>
-                    <th>POSISI</th>
-                    <th>STATUS PEGAWAI</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse ($subsidiary->employees as $employee)
-                <tr wire:key="{{ $employee->id }}">
-                    <td>{{ $loop->iteration }}</td>
-                    <td>
-                        <a href="{{ route('employees.show', $employee->id) }}" class="text-decoration-none fw-semibold" wire:navigate>
-                            {{ $employee->nama }}
-                        </a>
-                    </td>
-                    <td>{{ $employee->posisi ?? '-' }}</td>
-                    <td>
-                        <span class="badge bg-secondary-subtle text-secondary border px-2 py-1">
-                            {{ $employee->status_peg ?? '-' }}
-                        </span>
-                    </td>
-                </tr>
-                @empty
-                <tr>
-                    <td colspan="4" class="text-center text-muted py-4">
-                        <i class="bi bi-people fs-3 d-block mb-1"></i>
-                        Belum ada karyawan yang terdaftar di perusahaan ini
-                    </td>
-                </tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
     @endcomponent
 </div>

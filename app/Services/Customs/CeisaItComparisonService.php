@@ -6,7 +6,6 @@ use Illuminate\Support\Collection;
 
 class CeisaItComparisonService
 {
-    private const SPECIAL_BC41_DOCS = ['000168', '000169'];
     private const NUMERIC_EPSILON = 0.01;
     private const MIN_VALID_YEAR = 1990;
     private const MAX_VALID_YEAR = 2100;
@@ -21,16 +20,20 @@ class CeisaItComparisonService
     {
         $findings = [];
 
-        $ceisaByAju = $ceisaHeaders->groupBy(fn (array $h) => trim((string) ($h['nomor_aju'] ?? '')));
-        $s1ByAju = $smartOneRows->groupBy(fn (array $r) => trim((string) ($r['nomor_aju'] ?? '')));
+        $ceisaByAju = $ceisaHeaders->groupBy(fn(array $h) => trim((string) ($h['nomor_aju'] ?? '')));
+        $s1ByAju = $smartOneRows->groupBy(fn(array $r) => trim((string) ($r['nomor_aju'] ?? '')));
 
-        $docByAju = $ceisaByAju->map(fn (Collection $rows) => $rows->first()['nomor_daftar'] ?? null);
+        $matchedAjus = $ceisaByAju->keys()
+            ->intersect($s1ByAju->keys())
+            ->filter(fn($aju) => (string) $aju !== '')
+            ->flip();
+
+        $docByAju = $ceisaByAju->map(fn(Collection $rows) => $rows->first()['nomor_daftar'] ?? null);
 
         $this->appendPresenceFindings($findings, $ceisaHeaders, $smartOneRows, $ceisaByAju, $s1ByAju);
-        $this->appendDateFindings($findings, $ceisaByAju, $s1ByAju);
-        $this->appendQuantityAndWeightFindings($findings, $ceisaHeaders, $ceisaBarang, $smartOneRows, $docByAju);
+        $this->appendDateFindings($findings, $ceisaByAju, $s1ByAju, $matchedAjus);
+        $this->appendQuantityAndWeightFindings($findings, $ceisaHeaders, $ceisaBarang, $smartOneRows, $docByAju, $matchedAjus);
         $this->appendUnitFindings($findings, $ceisaBarang, $smartOneRows);
-        $this->appendSpecialDocFindings($findings, $ceisaHeaders, $smartOneRows);
 
         return $findings;
     }
@@ -53,7 +56,7 @@ class CeisaItComparisonService
 
                 return ! $this->hasKey($s1ByAju, $aju) && ! $this->hasKey($s1DocsNorm, $daftar);
             })
-            ->unique(fn (array $h) => trim((string) ($h['nomor_aju'] ?? '')));
+            ->unique(fn(array $h) => trim((string) ($h['nomor_aju'] ?? '')));
 
         if ($missingInS1->isEmpty()) {
             $findings[] = $this->makeFinding('CEISA_NOT_IN_SMARTONE', 'Ada di CEISA (HEADER), tidak ada di SmartOne (potensi bypass)', null, null, null, null, '0 dokumen bypass terdeteksi', 'OK');
@@ -80,7 +83,7 @@ class CeisaItComparisonService
 
                 return ! $this->hasKey($ceisaByAju, $aju) && ! $this->hasKey($ceisaDocsNorm, $doc);
             })
-            ->unique(fn (array $r) => trim((string) ($r['nomor_aju'] ?? '')));
+            ->unique(fn(array $r) => trim((string) ($r['nomor_aju'] ?? '')));
 
         if ($missingInCeisa->isEmpty()) {
             $findings[] = $this->makeFinding('SMARTONE_NOT_IN_CEISA', 'Ada di SmartOne (Laporan Pemasukan), tidak ada di CEISA (ekstra / beda export)', null, null, null, null, '0 dokumen berlebih di SmartOne', 'OK');
@@ -137,18 +140,25 @@ class CeisaItComparisonService
         }
     }
 
-    private function appendDateFindings(array &$findings, Collection $ceisaByAju, Collection $s1ByAju): void
-    {
+    private function appendDateFindings(
+        array &$findings,
+        Collection $ceisaByAju,
+        Collection $s1ByAju,
+        Collection $matchedAjus
+    ): void {
         $diffRows = [];
-        $diff7Rows = [];
 
-        foreach ($ceisaByAju as $aju => $cRows) {
-            if ($aju === '' || ! $s1ByAju->has($aju)) {
+        foreach ($matchedAjus->keys() as $aju) {
+            $ajuKey = (string) $aju;
+            if ($ajuKey === '' || ! $ceisaByAju->has($ajuKey) || ! $s1ByAju->has($ajuKey)) {
                 continue;
             }
 
+            $cRows = $ceisaByAju->get($ajuKey);
+            $sRows = $s1ByAju->get($ajuKey);
+
             $tglCeisa = $cRows->first()['tanggal_daftar'] ?? null;
-            $tglS1 = $s1ByAju->get($aju)->first()['tanggal_dokumen'] ?? null;
+            $tglS1 = $sRows->first()['tanggal_dokumen'] ?? null;
 
             if (! $this->isValidDate($tglCeisa) || ! $this->isValidDate($tglS1)) {
                 continue;
@@ -156,23 +166,18 @@ class CeisaItComparisonService
 
             $days = (int) abs((strtotime((string) $tglCeisa) - strtotime((string) $tglS1)) / 86400);
             if ($days > 0) {
-                $item = [
-                    'aju'      => (string) $aju,
+                $diffRows[] = [
+                    'aju'      => $ajuKey,
                     'kode_dok' => $cRows->first()['kode_dokumen'] ?? null,
                     'no_dok'   => $cRows->first()['nomor_daftar'] ?? null,
                     'ceisa'    => (string) $tglCeisa,
                     's1'       => (string) $tglS1,
                     'days'     => $days,
                 ];
-                $diffRows[] = $item;
-                if ($days >= 7) {
-                    $diff7Rows[] = $item;
-                }
             }
         }
 
         $this->pushDateDiffFindings($findings, 'DATE_DIFF', 'Tanggal daftar berbeda', $diffRows, '0 dokumen berbeda tanggal');
-        $this->pushDateDiffFindings($findings, 'DATE_DIFF_7D', 'Tanggal berbeda cukup besar (>= 7 hari)', $diff7Rows, '0 dokumen dengan selisih >= 7 hari');
     }
 
     private function appendQuantityAndWeightFindings(
@@ -180,12 +185,13 @@ class CeisaItComparisonService
         Collection $ceisaHeaders,
         Collection $ceisaBarang,
         Collection $smartOneRows,
-        Collection $docByAju
+        Collection $docByAju,
+        Collection $matchedAjus
     ): void {
-        // BC 4.0 NETTO (dengan deteksi skala ~1000x / Ton)
+        // BC 4.0 NETTO (hanya AJU yang ada di kedua sistem + deteksi skala ~1000x / Ton)
         $ceisa40Netto = $this->sumByAju($ceisaHeaders->where('kode_dokumen', '40'), 'nomor_aju', 'netto');
         $s140Netto = $this->sumByAju($smartOneRows->where('kode_dokumen', '40'), 'nomor_aju', 'netto');
-        $this->pushBc40NettoFindings($findings, $ceisa40Netto, $s140Netto, $docByAju);
+        $this->pushBc40NettoFindings($findings, $ceisa40Netto, $s140Netto, $docByAju, $matchedAjus);
 
         // BC 4.0 PCE
         $aju40Ceisa = $this->ajuSetByDocCode($ceisaHeaders, '40');
@@ -196,6 +202,7 @@ class CeisaItComparisonService
             $this->sumByAju($this->filterBarangByCodeAndUnit($ceisaBarang, $aju40Ceisa, 'PCE'), 'nomor_aju', 'jumlah_satuan'),
             $this->sumByAju($this->filterByCodeAndUnit($smartOneRows, 'kode_dokumen', '40', 'PCE'), 'nomor_aju', 'quantity'),
             $docByAju,
+            $matchedAjus,
             '40',
             'PCE',
             'Tidak ada selisih jumlah BC 4.0 (PCE)'
@@ -209,20 +216,22 @@ class CeisaItComparisonService
         if ($ceisa25Tne->isEmpty() && $s125Tne->isEmpty()) {
             $findings[] = $this->makeFinding('BC25_TNE_DIFF', 'Selisih BC 2.5 satuan ton (TNE)', null, '25', null, 'TNE', 'Tidak ada data BC 2.5 / TNE pada file', 'NO_DATA');
         } else {
-            $this->pushNumericDiffFindings($findings, 'BC25_TNE_DIFF', 'Selisih BC 2.5 satuan ton (TNE)', $ceisa25Tne, $s125Tne, $docByAju, '25', 'TNE', 'Tidak ada selisih BC 2.5 (TNE)');
+            $this->pushNumericDiffFindings($findings, 'BC25_TNE_DIFF', 'Selisih BC 2.5 satuan ton (TNE)', $ceisa25Tne, $s125Tne, $docByAju, $matchedAjus, '25', 'TNE', 'Tidak ada selisih BC 2.5 (TNE)');
         }
 
         // BC 4.1 (CT, PCE, Total Qty)
         $aju41Ceisa = $this->ajuSetByDocCode($ceisaHeaders, '41');
-        $ceisa41Barang = $ceisaBarang->filter(fn (array $r) => $aju41Ceisa->has(trim((string) ($r['nomor_aju'] ?? ''))));
+        $ceisa41Barang = $ceisaBarang->filter(fn(array $r) => $aju41Ceisa->has(trim((string) ($r['nomor_aju'] ?? ''))));
         $s141 = $smartOneRows->where('kode_dokumen', '41');
 
         if ($ceisa41Barang->isEmpty() && $s141->isEmpty()) {
-            foreach ([
-                ['BC41_CT_DIFF', 'Selisih BC 4.1 satuan karton (CT)', 'CT'],
-                ['BC41_PCE_DIFF', 'Selisih BC 4.1 satuan PCE', 'PCE'],
-                ['BC41_QTY_DIFF', 'Dokumen BC 4.1 dengan jumlah berbeda', null],
-            ] as [$code, $label, $unit]) {
+            foreach (
+                [
+                    ['BC41_CT_DIFF', 'Selisih BC 4.1 satuan karton (CT)', 'CT'],
+                    ['BC41_PCE_DIFF', 'Selisih BC 4.1 satuan PCE', 'PCE'],
+                    ['BC41_QTY_DIFF', 'Dokumen BC 4.1 dengan jumlah berbeda', null],
+                ] as [$code, $label, $unit]
+            ) {
                 $findings[] = $this->makeFinding($code, $label, null, '41', null, $unit, 'Tidak ada data BC 4.1 pada file', 'NO_DATA');
             }
             return;
@@ -236,6 +245,7 @@ class CeisaItComparisonService
                 $this->sumByAju($ceisa41Barang->where('kode_satuan', $unit), 'nomor_aju', 'jumlah_satuan'),
                 $this->sumByAju($s141->where('kode_satuan', $unit), 'nomor_aju', 'quantity'),
                 $docByAju,
+                $matchedAjus,
                 '41',
                 $unit,
                 "Tidak ada selisih BC 4.1 ({$unit})"
@@ -249,6 +259,7 @@ class CeisaItComparisonService
             $this->sumByAju($ceisa41Barang, 'nomor_aju', 'jumlah_satuan'),
             $this->sumByAju($s141, 'nomor_aju', 'quantity'),
             $docByAju,
+            $matchedAjus,
             '41',
             null,
             'Tidak ada selisih jumlah BC 4.1'
@@ -259,13 +270,17 @@ class CeisaItComparisonService
         array &$findings,
         Collection $ceisaMap,
         Collection $s1Map,
-        Collection $docByAju
+        Collection $docByAju,
+        Collection $matchedAjus
     ): void {
-        $allAjus = $ceisaMap->keys()->merge($s1Map->keys())->unique();
+        $commonAjus = $ceisaMap->keys()
+            ->intersect($s1Map->keys())
+            ->filter(fn($aju) => $matchedAjus->has($aju));
+
         $scaleDiffs = [];
         $diffs = [];
 
-        foreach ($allAjus as $aju) {
+        foreach ($commonAjus as $aju) {
             $cVal = (float) ($ceisaMap->get($aju) ?? 0);
             $sVal = (float) ($s1Map->get($aju) ?? 0);
             $diff = $cVal - $sVal;
@@ -314,8 +329,8 @@ class CeisaItComparisonService
 
     private function appendUnitFindings(array &$findings, Collection $ceisaBarang, Collection $smartOneRows): void
     {
-        $satCeisa = $ceisaBarang->pluck('kode_satuan')->filter()->map(fn ($u) => strtoupper(trim((string) $u)))->unique();
-        $satS1 = $smartOneRows->pluck('kode_satuan')->filter()->map(fn ($u) => strtoupper(trim((string) $u)))->unique();
+        $satCeisa = $ceisaBarang->pluck('kode_satuan')->filter()->map(fn($u) => strtoupper(trim((string) $u)))->unique();
+        $satS1 = $smartOneRows->pluck('kode_satuan')->filter()->map(fn($u) => strtoupper(trim((string) $u)))->unique();
 
         $onlyCeisaUnits = $satCeisa->diff($satS1)->values();
         if ($onlyCeisaUnits->isEmpty()) {
@@ -326,7 +341,7 @@ class CeisaItComparisonService
             }
         }
 
-        $emptyS1Units = $smartOneRows->filter(fn (array $r) => trim((string) ($r['kode_satuan'] ?? '')) === '');
+        $emptyS1Units = $smartOneRows->filter(fn(array $r) => trim((string) ($r['kode_satuan'] ?? '')) === '');
         $onlyS1Units = $satS1->diff($satCeisa)->values();
 
         if ($emptyS1Units->isEmpty() && $onlyS1Units->isEmpty()) {
@@ -337,40 +352,6 @@ class CeisaItComparisonService
             }
             foreach ($onlyS1Units as $unit) {
                 $findings[] = $this->makeFinding('UNIT_EMPTY_OR_ONLY_SMARTONE', 'Satuan kosong di SmartOne atau hanya ada di SmartOne', null, null, null, $unit, "Satuan {$unit} hanya ada di SmartOne", 'TEMUAN');
-            }
-        }
-    }
-
-    private function appendSpecialDocFindings(array &$findings, Collection $ceisaHeaders, Collection $smartOneRows): void
-    {
-        $ceisaSpecial = $ceisaHeaders
-            ->filter(fn (array $h) => in_array($this->normalizeDocNumber((string) ($h['nomor_daftar'] ?? '')), self::SPECIAL_BC41_DOCS, true))
-            ->keyBy(fn (array $h) => $this->normalizeDocNumber((string) ($h['nomor_daftar'] ?? '')));
-
-        $s1Special = $smartOneRows
-            ->filter(fn (array $r) => in_array($this->normalizeDocNumber((string) ($r['nomor_dokumen'] ?? '')), self::SPECIAL_BC41_DOCS, true))
-            ->keyBy(fn (array $r) => $this->normalizeDocNumber((string) ($r['nomor_dokumen'] ?? '')));
-
-        $allDocs = $ceisaSpecial->keys()->merge($s1Special->keys())->unique()->values();
-
-        if ($allDocs->isEmpty()) {
-            $findings[] = $this->makeFinding('SPECIAL_BC41_DOCS', 'Nomor 000168 dan 000169 (BC 4.1)', null, '41', '000168 / 000169', null, 'Tidak ditemukan di CEISA maupun SmartOne', 'NO_DATA');
-            return;
-        }
-
-        foreach ($allDocs as $doc) {
-            $inCeisa = $ceisaSpecial->has($doc);
-            $inS1 = $s1Special->has($doc);
-
-            if ($inCeisa && $inS1) {
-                $aju = $ceisaSpecial->get($doc)['nomor_aju'] ?? ($s1Special->get($doc)['nomor_aju'] ?? null);
-                $findings[] = $this->makeFinding('SPECIAL_BC41_DOCS', 'Nomor 000168 dan 000169 (BC 4.1)', $aju, '41', $doc, null, 'Ditemukan di CEISA dan SmartOne', 'OK');
-            } elseif ($inCeisa) {
-                $hdr = $ceisaSpecial->get($doc);
-                $findings[] = $this->makeFinding('SPECIAL_BC41_DOCS', 'Nomor 000168 dan 000169 (BC 4.1)', $hdr['nomor_aju'] ?? null, '41', $doc, null, 'Hanya ada di CEISA (belum ada di SmartOne)', 'TEMUAN');
-            } else {
-                $row = $s1Special->get($doc);
-                $findings[] = $this->makeFinding('SPECIAL_BC41_DOCS', 'Nomor 000168 dan 000169 (BC 4.1)', $row['nomor_aju'] ?? null, '41', $doc, null, 'Hanya ada di SmartOne (tidak ada di CEISA)', 'TEMUAN');
             }
         }
     }
@@ -403,14 +384,18 @@ class CeisaItComparisonService
         Collection $ceisaMap,
         Collection $s1Map,
         Collection $docByAju,
+        Collection $matchedAjus,
         ?string $kodeDok,
         ?string $unit,
         string $okText
     ): void {
-        $allAjus = $ceisaMap->keys()->merge($s1Map->keys())->unique();
+        $commonAjus = $ceisaMap->keys()
+            ->intersect($s1Map->keys())
+            ->filter(fn($aju) => $matchedAjus->has($aju));
+
         $diffs = [];
 
-        foreach ($allAjus as $aju) {
+        foreach ($commonAjus as $aju) {
             $cVal = (float) ($ceisaMap->get($aju) ?? 0);
             $sVal = (float) ($s1Map->get($aju) ?? 0);
             $diff = $cVal - $sVal;
@@ -454,8 +439,8 @@ class CeisaItComparisonService
     private function indexNormalizedDocs(Collection $rows, string $field): Collection
     {
         return $rows
-            ->filter(fn (array $r) => $this->normalizeDocNumber((string) ($r[$field] ?? '')) !== '')
-            ->groupBy(fn (array $r) => $this->normalizeDocNumber((string) ($r[$field] ?? '')));
+            ->filter(fn(array $r) => $this->normalizeDocNumber((string) ($r[$field] ?? '')) !== '')
+            ->groupBy(fn(array $r) => $this->normalizeDocNumber((string) ($r[$field] ?? '')));
     }
 
     private function ajuSetByDocCode(Collection $headers, string $code): Collection
@@ -463,7 +448,7 @@ class CeisaItComparisonService
         return $headers
             ->where('kode_dokumen', $code)
             ->pluck('nomor_aju')
-            ->map(fn ($v) => trim((string) $v))
+            ->map(fn($v) => trim((string) $v))
             ->filter()
             ->flip();
     }
@@ -471,7 +456,7 @@ class CeisaItComparisonService
     private function filterByCodeAndUnit(Collection $rows, string $codeField, string $code, string $unit): Collection
     {
         return $rows->filter(
-            fn (array $r) => trim((string) ($r[$codeField] ?? '')) === $code
+            fn(array $r) => trim((string) ($r[$codeField] ?? '')) === $code
                 && strtoupper(trim((string) ($r['kode_satuan'] ?? ''))) === $unit
         );
     }
@@ -479,7 +464,7 @@ class CeisaItComparisonService
     private function filterBarangByCodeAndUnit(Collection $barang, Collection $ajuSet, string $unit): Collection
     {
         return $barang->filter(
-            fn (array $r) => $ajuSet->has(trim((string) ($r['nomor_aju'] ?? '')))
+            fn(array $r) => $ajuSet->has(trim((string) ($r['nomor_aju'] ?? '')))
                 && strtoupper(trim((string) ($r['kode_satuan'] ?? ''))) === $unit
         );
     }
@@ -487,8 +472,8 @@ class CeisaItComparisonService
     private function sumByAju(Collection $rows, string $keyField, string $valueField): Collection
     {
         return $rows
-            ->groupBy(fn (array $r) => trim((string) ($r[$keyField] ?? '')))
-            ->map(fn (Collection $g) => (float) $g->sum(fn (array $r) => (float) ($r[$valueField] ?? 0)));
+            ->groupBy(fn(array $r) => trim((string) ($r[$keyField] ?? '')))
+            ->map(fn(Collection $g) => (float) $g->sum(fn(array $r) => (float) ($r[$valueField] ?? 0)));
     }
 
     private function hasKey(Collection $grouped, string $key): bool
