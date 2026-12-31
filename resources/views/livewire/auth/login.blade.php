@@ -1,13 +1,20 @@
 {{-- Wrapper Background: Mengisi penuh sisa area antara Header dan Footer tanpa gap --}}
-<div class="flex-grow-1 w-100 position-relative d-flex align-items-center py-4 py-md-0 overflow-hidden"
-    style="background: url('https://images.unsplash.com/photo-1602154663343-89fe0bf541ab?auto=format&fit=crop&w=1920&q=80') no-repeat center center / cover;">
+<div id="vanta-login-wrapper"
+    class="flex-grow-1 w-100 position-relative d-flex align-items-center py-4 py-md-0 overflow-hidden"
+    style="background-color: #7e7e7e;">
 
-    {{-- Overlay Gradasi Hitam --}}
+    {{-- Layer Vanta.js WAVES (hanya di halaman login) --}}
+    <div id="vanta-login-bg"
+        class="position-absolute top-0 start-0 w-100 h-100"
+        style="z-index: 0; pointer-events: none;"
+        aria-hidden="true"></div>
+
+    {{-- Overlay Gradasi agar form tetap terbaca di atas waves abu-abu --}}
     <div class="position-absolute top-0 start-0 w-100 h-100"
-        style="background: linear-gradient(90deg, rgba(0,0,0,0.4) 0%, rgba(0,0,0,0.75) 100%);"></div>
+        style="z-index: 1; pointer-events: none; background: linear-gradient(90deg, rgba(15,23,42,0.18) 0%, rgba(15,23,42,0.52) 100%);"></div>
 
     {{-- Container Form --}}
-    <div class="container position-relative z-1">
+    <div class="container position-relative" style="z-index: 2;">
         <div class="row justify-content-center justify-content-md-end">
             <div class="col-12 col-sm-8 col-md-6 col-lg-4 me-md-4">
                 @component('components.card')
@@ -70,3 +77,55 @@
         </div>
     </div>
 </div>
+
+@once
+    @push('scripts')
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vanta@latest/dist/vanta.waves.min.js"></script>
+    <script>
+        (function () {
+            let loginVantaEffect = null;
+
+            function initLoginVanta() {
+                const target = document.getElementById('vanta-login-bg');
+                if (!target) {
+                    destroyLoginVanta();
+                    return;
+                }
+
+                if (!window.VANTA || !window.VANTA.WAVES) return;
+                if (window.innerWidth < 576) return;
+
+                destroyLoginVanta();
+
+                loginVantaEffect = window.VANTA.WAVES({
+                    el: '#vanta-login-bg',
+                    mouseControls: true,
+                    touchControls: true,
+                    gyroControls: false,
+                    minHeight: 200.00,
+                    minWidth: 200.00,
+                    scale: 1.00,
+                    scaleMobile: 1.00,
+                    color: 0x7e7e7e,
+                    shininess: 30,
+                    waveHeight: 15,
+                    waveSpeed: 1,
+                    zoom: 1
+                });
+            }
+
+            function destroyLoginVanta() {
+                if (loginVantaEffect) {
+                    loginVantaEffect.destroy();
+                    loginVantaEffect = null;
+                }
+            }
+
+            document.addEventListener('DOMContentLoaded', initLoginVanta);
+            document.addEventListener('livewire:navigated', initLoginVanta);
+            document.addEventListener('livewire:navigating', destroyLoginVanta);
+        })();
+    </script>
+    @endpush
+@endonce
