@@ -4,6 +4,7 @@ namespace App\Livewire\Purchasing\RequestOrder;
 
 use App\Models\HRD\Subsidiary;
 use App\Models\Purchasing\RequestOrder;
+use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
@@ -42,11 +43,30 @@ class RequestOrderIndex extends Component
 
     public function render()
     {
-        $orders = RequestOrder::with(['subsidiary', 'items'])
-            ->when($this->subsidiary_id, fn($query) => $query->where('subsidiary_id', $this->subsidiary_id))
-            ->when($this->search, function ($query) {
-                $query->where(function ($q) {
-                    $q->where('request_number', 'like', '%' . $this->search . '%')
+        $user = Auth::user();
+        $query = RequestOrder::with(['subsidiary', 'items']);
+
+        if (!$user->hasRole('super-admin')) {
+            $allowedSubsidiaryIds = $user->roles()
+                ->with('subsidiaries')
+                ->get()
+                ->pluck('subsidiaries')
+                ->flatten()
+                ->pluck('id')
+                ->unique()
+                ->toArray();
+
+            $query->whereIn('subsidiary_id', $allowedSubsidiaryIds);
+            $allSubsidiaries = Subsidiary::whereIn('id', $allowedSubsidiaryIds)->orderBy('name', 'asc')->get();
+        } else {
+            $allSubsidiaries = Subsidiary::orderBy('name', 'asc')->get();
+        }
+
+        $orders = $query
+            ->when($this->subsidiary_id, fn($q) => $q->where('subsidiary_id', $this->subsidiary_id))
+            ->when($this->search, function ($q) {
+                $q->where(function ($sub) {
+                    $sub->where('request_number', 'like', '%' . $this->search . '%')
                         ->orWhere('division', 'like', '%' . $this->search . '%')
                         ->orWhereHas('items', function ($itemQuery) {
                             $itemQuery->where('item_name', 'like', '%' . $this->search . '%')
@@ -59,7 +79,7 @@ class RequestOrderIndex extends Component
 
         return view('purchasing.request-order.request-order-index', [
             'orders'          => $orders,
-            'allSubsidiaries' => Subsidiary::orderBy('name', 'asc')->get(),
+            'allSubsidiaries' => $allSubsidiaries,
         ]);
     }
 }

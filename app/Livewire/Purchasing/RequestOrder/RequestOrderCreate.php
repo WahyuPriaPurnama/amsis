@@ -41,7 +41,7 @@ class RequestOrderCreate extends Component
             ]
         ];
 
-        $firstSub = Subsidiary::orderBy('name', 'asc')->first();
+        $firstSub = $this->getAllowedSubsidiaries()->first();
         if ($firstSub) {
             $this->subsidiary_id = $firstSub->id;
             $this->generateRequestNumber();
@@ -104,8 +104,9 @@ class RequestOrderCreate extends Component
 
     protected function rules()
     {
+        $allowedIds = $this->getAllowedSubsidiaries()->pluck('id')->toArray();
         return [
-            'subsidiary_id'      => 'required|exists:subsidiaries,id',
+            'subsidiary_id' => ['required', 'exists:subsidiaries,id', Rule::in($allowedIds)],
             'division'           => 'required|string|max:255',
             'request_date'       => 'required|date',
             'request_number'     => [
@@ -175,10 +176,33 @@ class RequestOrderCreate extends Component
         return $this->redirectRoute('request-order.index', navigate: true);
     }
 
+    // Tambahkan helper method di dalam class RequestOrderCreate
+    protected function getAllowedSubsidiaries()
+    {
+        $user = auth()->user();
+
+        if ($user->hasRole('super-admin')) {
+            return Subsidiary::orderBy('name', 'asc')->get();
+        }
+
+        $allowedSubsidiaryIds = $user->roles()
+            ->with('subsidiaries')
+            ->get()
+            ->pluck('subsidiaries')
+            ->flatten()
+            ->pluck('id')
+            ->unique()
+            ->toArray();
+
+        return Subsidiary::whereIn('id', $allowedSubsidiaryIds)
+            ->orderBy('name', 'asc')
+            ->get();
+    }
+
     public function render()
     {
         return view('purchasing.request-order.request-order-create', [
-            'subsidiaries' => Subsidiary::orderBy('name', 'asc')->get(),
+            'subsidiaries' => $this->getAllowedSubsidiaries(),
         ]);
     }
 }

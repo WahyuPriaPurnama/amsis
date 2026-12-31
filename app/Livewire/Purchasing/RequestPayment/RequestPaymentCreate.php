@@ -32,10 +32,41 @@ class RequestPaymentCreate extends Component
     // Dynamic Items Array
     public array $items = [];
 
+    /**
+     * Ambil daftar Subsidiary yang diizinkan berdasarkan Role user login
+     */
+    protected function getAllowedSubsidiaries()
+    {
+        $user = auth()->user();
+
+        if ($user->hasRole('super-admin')) {
+            return Subsidiary::orderBy('name', 'asc')->get();
+        }
+
+        $allowedSubsidiaryIds = $user->roles()
+            ->with('subsidiaries')
+            ->get()
+            ->pluck('subsidiaries')
+            ->flatten()
+            ->pluck('id')
+            ->unique()
+            ->toArray();
+
+        return Subsidiary::whereIn('id', $allowedSubsidiaryIds)
+            ->orderBy('name', 'asc')
+            ->get();
+    }
+
     protected function rules(): array
     {
+        $allowedIds = $this->getAllowedSubsidiaries()->pluck('id')->toArray();
+
         return [
-            'subsidiary_id' => 'required|exists:subsidiaries,id',
+            'subsidiary_id' => [
+                'required',
+                'exists:subsidiaries,id',
+                Rule::in($allowedIds), // Cegah manipulasi ID plant di luar hak akses
+            ],
             'division'      => 'required|string|max:255',
             'date'          => 'required|date',
 
@@ -58,7 +89,7 @@ class RequestPaymentCreate extends Component
             'items.*.unit'          => 'required|string|max:50',
             'items.*.unit_price'    => 'required|numeric|min:0',
             'items.*.due_date'      => 'nullable|date',
-            'items.*.attachment'    => 'nullable|file|mimes:pdf,jpg,jpeg,png,zip|max:5120', // Validasi file per item
+            'items.*.attachment'    => 'nullable|file|mimes:pdf,jpg,jpeg,png,zip|max:5120',
         ];
     }
 
@@ -82,7 +113,8 @@ class RequestPaymentCreate extends Component
         $this->date = date('Y-m-d');
         $this->addItem();
 
-        $firstSub = Subsidiary::orderBy('name', 'asc')->first();
+        // Otomatis pilih plant pertama yang diizinkan untuk user ini
+        $firstSub = $this->getAllowedSubsidiaries()->first();
         if ($firstSub) {
             $this->subsidiary_id = $firstSub->id;
             $this->generatePaymentNumber();
@@ -97,7 +129,7 @@ class RequestPaymentCreate extends Component
             'unit'       => '',
             'unit_price' => 0,
             'due_date'   => '',
-            'attachment' => null, // Placeholder file attachment item
+            'attachment' => null,
         ];
     }
 
@@ -198,7 +230,7 @@ class RequestPaymentCreate extends Component
                     'unit_price' => $price,
                     'amount'     => $qty * $price,
                     'due_date'   => !empty($item['due_date']) ? $item['due_date'] : null,
-                    'attachment' => $itemAttachmentPath, // Menyimpan path lampiran item
+                    'attachment' => $itemAttachmentPath,
                 ]);
             }
         });
@@ -211,7 +243,7 @@ class RequestPaymentCreate extends Component
     public function render()
     {
         return view('purchasing.request-payment.request-payment-create', [
-            'subsidiaries' => Subsidiary::orderBy('name', 'asc')->get(),
+            'subsidiaries' => $this->getAllowedSubsidiaries(),
         ]);
     }
 }

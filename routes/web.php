@@ -76,7 +76,7 @@ Route::middleware('auth')->group(function () {
 
     // Employee Management
     Route::prefix('employees')->name('employees.')->group(function () {
-        Route::get('/', App\Livewire\Hrd\Employee\EmployeeIndex::class)->name('index');
+        Route::get('/', App\Livewire\Hrd\Employee\EmployeeIndex::class)->name('index')->middleware('permission:employee.list');
         Route::get('/create', App\Livewire\Hrd\Employee\EmployeeCreate::class)->name('create');
         Route::post('/import', [EmployeeController::class, 'import'])->name('import');
         Route::get('/export-pdf', [EmployeeController::class, 'index_pdf'])->name('pdf');

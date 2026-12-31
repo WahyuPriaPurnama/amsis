@@ -69,7 +69,7 @@ class PermissionSeeder extends Seeder
             'request-payment.create',
             'request-payment.edit',
             'request-payment.delete',
-            
+
             'request-payment.approve-manager',
             'request-payment.approve-bod',
             'request-payment.unapprove',
@@ -104,6 +104,14 @@ class PermissionSeeder extends Seeder
             'leave.reject-bod',
         ];
 
+        $customPermissions = [
+            'custom-permission.list',
+            'custom-permission.view',
+            'custom-permission.create',
+            'custom-permission.edit',
+            'custom-permission.delete',
+        ];
+
         $allPermissions = array_values(array_unique(array_merge(
             $SubsidiaryPermissions,
             $UserPermissions,
@@ -114,7 +122,8 @@ class PermissionSeeder extends Seeder
             $RequestPaymentPermissions,
             $VendorPermissions,
             $attendancePermissions,
-            $leavePermissions
+            $leavePermissions,
+            $customPermissions
         )));
 
         app()[PermissionRegistrar::class]->forgetCachedPermissions();
