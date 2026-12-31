@@ -4,49 +4,48 @@
     Rekonsiliasi CEISA vs SmartOne
     @endslot
 
-    <div class="d-flex justify-content-end gap-2 mb-3">
-        @if ($selectedReconciliation)
-        <button
-            type="button"
-            wire:click="exportFindings"
-            wire:loading.attr="disabled"
-            class="btn btn-outline-success btn-sm">
-            <i class="bi bi-file-earmark-excel me-1"></i>
-            Export Temuan
-        </button>
-        @endif
-    </div>
-
     {{-- Form Upload & Proses Rekonsiliasi --}}
     <div class="card border-0 shadow-sm mb-4">
-        <div class="card-header bg-transparent fw-semibold">
-            <i class="bi bi-upload me-1"></i> Upload File & Jalankan Rekonsiliasi
-        </div>
         <div class="card-body">
-            <form wire:submit="runReconciliation" class="row g-3">
-                <div class="col-md-4">
-                    <label class="form-label">File CEISA — Multi-sheet (`.xlsx`)</label>
-                    <input type="file" wire:model="ceisaFile" accept=".xlsx,.xls" class="form-control @error('ceisaFile') is-invalid @enderror">
+            <form wire:submit="runReconciliation" class="row g-3 align-items-end">
+                <div class="col-lg-5 col-md-6">
+                    <label for="ceisaFileInput" class="form-label mb-1">File CEISA</label>
+                    <input
+                        id="ceisaFileInput"
+                        type="file"
+                        wire:model="ceisaFile"
+                        accept=".xlsx,.xls"
+                        class="form-control @error('ceisaFile') is-invalid @enderror">
                     @error('ceisaFile') <div class="invalid-feedback">{{ $message }}</div> @enderror
                 </div>
 
-                <div class="col-md-4">
-                    <label class="form-label">File SmartOne — Laporan Pemasukan (`.xlsx`)</label>
-                    <input type="file" wire:model="smartOneFile" accept=".xlsx,.xls" class="form-control @error('smartOneFile') is-invalid @enderror">
+                <div class="col-lg-5 col-md-6">
+                    <label for="smartOneFileInput" class="form-label mb-1">File SmartOne</label>
+                    <input
+                        id="smartOneFileInput"
+                        type="file"
+                        wire:model="smartOneFile"
+                        accept=".xlsx,.xls"
+                        class="form-control @error('smartOneFile') is-invalid @enderror">
                     @error('smartOneFile') <div class="invalid-feedback">{{ $message }}</div> @enderror
                 </div>
-                <div class="col-12 d-flex justify-content-end align-items-center gap-2">
-                    <span wire:loading wire:target="ceisaFile,smartOneFile" class="text-muted small">
-                        Mengunggah file...
-                    </span>
+
+                <div class="col-lg-2 col-12 d-grid">
                     <button
                         type="submit"
                         wire:loading.attr="disabled"
-                        wire:target="runReconciliation"
+                        wire:target="runReconciliation,ceisaFile,smartOneFile"
                         class="btn btn-primary">
                         <span wire:loading wire:target="runReconciliation" class="spinner-border spinner-border-sm me-1"></span>
-                        Proses Rekonsiliasi
+                        Proses
                     </button>
+                </div>
+
+                <div class="col-12">
+                    <span wire:loading wire:target="ceisaFile,smartOneFile" class="text-muted small">
+                        <span class="spinner-border spinner-border-sm me-1"></span>
+                        Mengunggah file...
+                    </span>
                 </div>
             </form>
         </div>
@@ -58,9 +57,9 @@
         <div class="col-md-4">
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-body">
-                    <div class="text-muted small">Batch Aktif</div>
+                    <div class="text-muted small">Batch</div>
                     <div class="fw-semibold">#{{ $selectedReconciliation->id }}</div>
-                    <div class="small text-muted">
+                    <div class="small text-muted text-truncate" title="{{ $selectedReconciliation->ceisa_filename }} vs {{ $selectedReconciliation->it_filename }}">
                         {{ $selectedReconciliation->ceisa_filename }} vs {{ $selectedReconciliation->it_filename }}
                     </div>
                 </div>
@@ -69,7 +68,7 @@
         <div class="col-md-4">
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-body">
-                    <div class="text-muted small">Total Temuan / Baris Hasil</div>
+                    <div class="text-muted small">Jumlah Baris</div>
                     <div class="fs-4 fw-bold">{{ $selectedReconciliation->total_findings }}</div>
                 </div>
             </div>
@@ -77,7 +76,7 @@
         <div class="col-md-4">
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-body">
-                    <div class="text-muted small">Temuan Terbuka (Open)</div>
+                    <div class="text-muted small">Temuan</div>
                     <div class="fs-4 fw-bold text-danger">{{ $selectedReconciliation->open_findings }}</div>
                 </div>
             </div>
@@ -88,14 +87,7 @@
     {{-- Filter & Tabel Hasil Temuan --}}
     <div class="card border-0 shadow-sm mb-4">
         <div class="card-header bg-transparent d-flex flex-wrap justify-content-between align-items-center gap-2">
-            <div class="d-flex flex-wrap gap-2">
-                <select wire:model.live="statusFilter" class="form-select form-select-sm w-auto">
-                    <option value="">Semua Status</option>
-                    <option value="TEMUAN">TEMUAN</option>
-                    <option value="OK">OK</option>
-                    <option value="NO_DATA">NO_DATA</option>
-                </select>
-
+            <div class="d-flex flex-wrap align-items-center gap-2">
                 <select wire:model.live="findingCodeFilter" class="form-select form-select-sm w-auto">
                     <option value="">Semua Jenis Temuan</option>
                     <option value="CEISA_NOT_IN_SMARTONE">Bypass: CEISA belum di SmartOne</option>
@@ -118,18 +110,6 @@
                     wire:model.live.debounce.300ms="search"
                     placeholder="Cari No. AJU / No. Dokumen..."
                     class="form-control form-control-sm w-auto">
-            </div>
-
-            <div class="d-flex align-items-center gap-3">
-                <div class="form-check form-switch mb-0">
-                    <input class="form-check-input" type="checkbox" id="showNonFindingsSwitch" wire:model.live="showNonFindings">
-                    <label class="form-check-label small" for="showNonFindingsSwitch">Tampilkan OK &amp; NO DATA</label>
-                </div>
-
-                <div class="form-check form-switch mb-0">
-                    <input class="form-check-input" type="checkbox" id="onlyOpenSwitch" wire:model.live="onlyOpen">
-                    <label class="form-check-label small" for="onlyOpenSwitch">Hanya belum resolved</label>
-                </div>
             </div>
         </div>
 
